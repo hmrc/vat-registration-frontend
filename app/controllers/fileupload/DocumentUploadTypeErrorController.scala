@@ -19,24 +19,25 @@ package controllers.fileupload
 import config.{BaseControllerComponents, FrontendAppConfig}
 import controllers.BaseController
 import play.api.mvc.{Action, AnyContent}
-import services.{SessionProfile, SessionService}
+import services.{SessionProfile, SessionService, UpscanService}
 import uk.gov.hmrc.auth.core.AuthConnector
 import views.html.fileupload.UploadDocumentTypeError
 
 import javax.inject.Inject
-import scala.concurrent.{ExecutionContext, Future}
+import scala.concurrent.ExecutionContext
 
 class DocumentUploadTypeErrorController @Inject()(view: UploadDocumentTypeError,
+                                                  val upscanService: UpscanService,
                                                   val authConnector: AuthConnector,
                                                   val sessionService: SessionService)
                                                  (implicit appConfig: FrontendAppConfig,
                                             val executionContext: ExecutionContext,
                                             baseControllerComponents: BaseControllerComponents)
-  extends BaseController with SessionProfile {
+  extends BaseController with SessionProfile with FailedUploadRedirect {
 
   def show(): Action[AnyContent] = isAuthenticatedWithProfile {
     implicit request =>
-      _ =>
-        Future.successful(Ok(view()))
+      implicit profile =>
+        uploadSummaryOr(Ok(view()))
   }
 }

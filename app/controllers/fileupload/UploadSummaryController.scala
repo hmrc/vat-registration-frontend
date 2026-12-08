@@ -18,36 +18,56 @@ package controllers.fileupload
 
 import config.{BaseControllerComponents, FrontendAppConfig}
 import controllers.BaseController
+import featuretoggle.FeatureSwitch.VrsNewAttachmentJourney
+import featuretoggle.FeatureToggleSupport
+import models.api.{IdentityEvidence, TransactorIdentityEvidence}
 import play.api.mvc.{Action, AnyContent}
-import services.{AttachmentsService, SessionProfile, SessionService, UpscanService, VatRegistrationService}
+import services._
 import uk.gov.hmrc.auth.core.AuthConnector
-import viewmodels.tasklist.UploadDocumentsTaskList
+import viewmodels.UploadSummaryRowBuilder
 import views.html.attachments.UploadDocumentsNewJourney
 
 import javax.inject.Inject
-import scala.concurrent.ExecutionContext
+import scala.concurrent.{ExecutionContext, Future}
 
 class UploadSummaryController @Inject()(view: UploadDocumentsNewJourney,
                                         upscanService: UpscanService,
                                         attachmentsService: AttachmentsService,
-                                        vatRegistrationService: VatRegistrationService,
-                                        taskList: UploadDocumentsTaskList,
+                                        applicantDetailsService: ApplicantDetailsService,
+                                        transactorDetailsService: TransactorDetailsService,
+                                        rowBuilder: UploadSummaryRowBuilder,
                                         val authConnector: AuthConnector,
                                         val sessionService: SessionService
                                        )(implicit appConfig: FrontendAppConfig,
                                          val executionContext: ExecutionContext,
                                          baseControllerComponents: BaseControllerComponents)
-extends BaseController with SessionProfile {
+extends BaseController with SessionProfile with FeatureToggleSupport {
 
   def show(): Action[AnyContent] = isAuthenticatedWithProfile {
     implicit request => implicit profile => {
-      for {
-        vatScheme <- vatRegistrationService.getVatScheme
-        attachments <- attachmentsService.getAttachmentList(profile.registrationId)
-        upscanDetails <- upscanService.fetchAllUpscanDetails(profile.registrationId)
-      } yield {
-        val rows = attachments.map(attachmentType => taskList.attachmentRow(attachmentType, upscanDetails).build(vatScheme))
-        Ok(view(rows: _*))
+      if (isEnabled(VrsNewAttachmentJourney)) {
+        for {
+          required <- attachmentsService.getAttachmentList(profile.registrationId)
+          incomplete <- attachmentsService.getIncompleteAttachments(profile.registrationId)
+          upscanDetails <- upscanService.fetchAllUpscanDetails(profile.registrationId)
+          applicantName <- if (required.contains(IdentityEvidence)) {
+            applicantDetailsService.getApplicantDetails.map(_.personalDetails.map(_.fullName))
+          } else {
+            Future.successful(None)
+          }
+          transactorName <- if (required.contains(TransactorIdentityEvidence)) {
+            transactorDetailsService.getTransactorDetails.map(_.personalDetails.map(_.fullName))
+          } else {
+            Future.successful(None)
+          }
+        } yield {
+          rowBuilder.build(required, incomplete, upscanDetails, applicantName, transactorName) match {
+            case Some(rows) => Ok(view(rows))
+            case None => Redirect(controllers.routes.TaskListController.show)
+          }
+        }
+      } else {
+        Future.successful(Redirect(controllers.routes.TaskListController.show))
       }
     }
   }

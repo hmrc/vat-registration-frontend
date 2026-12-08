@@ -16,15 +16,17 @@
 
 package controllers.fileupload
 
+import featuretoggle.FeatureSwitch.VrsNewAttachmentJourney
 import itutil.ControllerISpec
 import models.api._
-import models.external.upscan.{Ready, UploadDetails, UpscanDetails}
+import models.external.upscan.{Failed, InProgress, Ready, UploadDetails, UpscanDetails}
 import play.api.http.HeaderNames
 import play.api.http.Status.OK
 import play.api.libs.ws.WSResponse
 import play.api.test.Helpers._
 
 import java.time.LocalDateTime
+import scala.jdk.CollectionConverters._
 
 class DocumentUploadSummaryControllerISpec extends ControllerISpec {
 
@@ -49,6 +51,92 @@ class DocumentUploadSummaryControllerISpec extends ControllerISpec {
     fileStatus = Ready,
     uploadDetails = Some(UploadDetails("test-file", "image/gif", LocalDateTime.now(), "checksum", 100))
   )
+
+  override def afterEach(): Unit = {
+    super.afterEach()
+    disable(VrsNewAttachmentJourney)
+  }
+
+  s"GET $pageUrl with VrsNewAttachmentJourney enabled" must {
+    "redirect to the new upload summary when no option to tax document is uploaded" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given()
+        .user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(List(attachmentDetails(VAT2)))
+        .attachmentsApi.getIncompleteAttachments(List.empty[AttachmentType])
+        .registrationApi.getSection[Attachments](Some(Attachments(Some(Upload))))
+
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(pageUrl).get())
+
+      res.status mustBe SEE_OTHER
+      res.header(HeaderNames.LOCATION) mustBe Some(routes.UploadSummaryController.show.url)
+    }
+
+    "redirect to the new upload summary when nothing is uploaded" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given()
+        .user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(Nil)
+        .attachmentsApi.getIncompleteAttachments(List(VAT2))
+        .registrationApi.getSection[Attachments](Some(Attachments(Some(Upload))))
+
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(pageUrl).get())
+
+      res.status mustBe SEE_OTHER
+      res.header(HeaderNames.LOCATION) mustBe Some(routes.UploadSummaryController.show.url)
+    }
+
+    "redirect to the new upload summary when the only option to tax record is not Ready" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given()
+        .user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(List(
+          attachmentDetails(VAT5L).copy(reference = "vat5l-ready-ref"),
+          attachmentDetails(Attachment1614a).copy(reference = "in-progress-1614a-ref", fileStatus = InProgress),
+          attachmentDetails(LandPropertyOtherDocs).copy(reference = "failed-other-docs-ref", fileStatus = Failed)
+        ))
+        .attachmentsApi.getIncompleteAttachments(List.empty[AttachmentType])
+        .registrationApi.getSection[Attachments](Some(Attachments(Some(Upload))))
+
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(pageUrl).get())
+
+      res.status mustBe SEE_OTHER
+      res.header(HeaderNames.LOCATION) mustBe Some(routes.UploadSummaryController.show.url)
+    }
+
+    "keep the old summary, listing its documents and the add-another question, when a LandPropertyOtherDocs document is uploaded" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given()
+        .user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(List(
+          attachmentDetails(VAT5L).copy(reference = "vat5l-ready-ref"),
+          attachmentDetails(LandPropertyOtherDocs).copy(reference = "other-docs-ready-ref")
+        ))
+        .attachmentsApi.getIncompleteAttachments(List.empty[AttachmentType])
+        .registrationApi.getSection[Attachments](Some(Attachments(
+          method = Some(Upload),
+          supplyVat1614a = Some(false),
+          supplyVat1614h = Some(false),
+          supplySupportingDocuments = Some(true)
+        )))
+
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(pageUrl).get())
+      val doc = org.jsoup.Jsoup.parse(res.body)
+
+      res.status mustBe OK
+      doc.select("a[href*=remove]").size mustBe 2
+      doc.select("form[action$=summary] input[type=radio][name=value]").asScala.toList.map(_.attr("value")) mustBe List("true", "false")
+      doc.select("form[action$=summary-continue]").size mustBe 0
+    }
+  }
 
   s"GET $pageUrl" when {
     "the user has 1 or more documents uploaded" must {

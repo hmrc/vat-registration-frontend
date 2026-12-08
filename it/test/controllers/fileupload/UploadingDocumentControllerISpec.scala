@@ -16,6 +16,7 @@
 
 package controllers.fileupload
 
+import featuretoggle.FeatureSwitch.VrsNewAttachmentJourney
 import itutil.ControllerISpec
 import models.api._
 import models.external.upscan._
@@ -37,6 +38,26 @@ class UploadingDocumentControllerISpec extends ControllerISpec {
     fileStatus = fileStatus,
     uploadDetails = Some(UploadDetails("test-file", "image/gif", LocalDateTime.now(), "checksum", 100))
   )
+
+  def failedUpload(attachmentType: AttachmentType, reason: String): UpscanDetails = UpscanDetails(
+    attachmentType = attachmentType,
+    reference = testReference,
+    fileStatus = Failed,
+    failureDetails = Some(FailureDetails(reason, "failed"))
+  )
+
+  override def afterEach(): Unit = {
+    super.afterEach()
+    disable(VrsNewAttachmentJourney)
+  }
+
+  private def locationAfterSubmit(details: UpscanDetails): Option[String] = {
+    given()
+      .user.isAuthorised()
+      .upscanApi.fetchUpscanFileDetails(details, reference = testReference)
+
+    await(buildClient(submitUrl).post("")).header(HeaderNames.LOCATION)
+  }
 
   s"GET $showUrl" must {
     "return an Ok response when Upscan document reference present the session" in {
@@ -146,6 +167,64 @@ class UploadingDocumentControllerISpec extends ControllerISpec {
         result.status mustBe SEE_OTHER
         result.header(HeaderNames.LOCATION) mustBe Some(routes.DocumentUploadTypeErrorController.show.url)
       }
+    }
+  }
+
+  s"POST $submitUrl with VrsNewAttachmentJourney enabled" must {
+    "redirect a Ready mandatory document to the new upload summary" in {
+      enable(VrsNewAttachmentJourney)
+      locationAfterSubmit(testUpscanDetails(Ready).copy(attachmentType = VAT2)) mustBe Some(routes.UploadSummaryController.show.url)
+    }
+
+    "redirect a Ready identity evidence document to the new upload summary" in {
+      enable(VrsNewAttachmentJourney)
+      locationAfterSubmit(testUpscanDetails(Ready)) mustBe Some(routes.UploadSummaryController.show.url)
+    }
+
+    Seq[AttachmentType](Attachment1614a, Attachment1614h, LandPropertyOtherDocs).foreach { attachmentType =>
+      s"keep a Ready $attachmentType document on the old summary (option to tax flow)" in {
+        enable(VrsNewAttachmentJourney)
+        locationAfterSubmit(testUpscanDetails(Ready).copy(attachmentType = attachmentType)) mustBe Some(routes.DocumentUploadSummaryController.show.url)
+      }
+    }
+
+    Seq(FailureDetails.rejectedKey, FailureDetails.quarantineKey, FailureDetails.unknownKey).foreach { reason =>
+      s"send a Failed ($reason) mandatory document back to the new upload summary" in {
+        enable(VrsNewAttachmentJourney)
+        locationAfterSubmit(failedUpload(VAT5L, reason)) mustBe Some(routes.UploadSummaryController.show.url)
+      }
+    }
+
+    "leave a rejected option to tax document on the existing file type error page" in {
+      enable(VrsNewAttachmentJourney)
+      locationAfterSubmit(failedUpload(Attachment1614a, FailureDetails.rejectedKey)) mustBe Some(routes.DocumentUploadTypeErrorController.show.url)
+    }
+
+    "leave any other Failed option to tax document on the existing error page" in {
+      enable(VrsNewAttachmentJourney)
+      locationAfterSubmit(failedUpload(LandPropertyOtherDocs, FailureDetails.unknownKey)) mustBe Some(routes.DocumentUploadErrorController.show.url)
+    }
+
+    "leave an InProgress upload on the uploading page" in {
+      enable(VrsNewAttachmentJourney)
+      locationAfterSubmit(testUpscanDetails(InProgress)) mustBe Some(routes.UploadingDocumentController.show.url)
+    }
+  }
+
+  s"POST $submitUrl with VrsNewAttachmentJourney disabled" must {
+    "leave a rejected mandatory document on the existing file type error page" in {
+      disable(VrsNewAttachmentJourney)
+      locationAfterSubmit(failedUpload(VAT5L, FailureDetails.rejectedKey)) mustBe Some(routes.DocumentUploadTypeErrorController.show.url)
+    }
+
+    "leave any other Failed mandatory document on the existing error page" in {
+      disable(VrsNewAttachmentJourney)
+      locationAfterSubmit(failedUpload(VAT5L, FailureDetails.quarantineKey)) mustBe Some(routes.DocumentUploadErrorController.show.url)
+    }
+
+    "redirect a Ready mandatory document to the old summary" in {
+      disable(VrsNewAttachmentJourney)
+      locationAfterSubmit(testUpscanDetails(Ready).copy(attachmentType = VAT2)) mustBe Some(routes.DocumentUploadSummaryController.show.url)
     }
   }
 }
