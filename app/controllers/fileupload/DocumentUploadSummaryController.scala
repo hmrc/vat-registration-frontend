@@ -85,6 +85,8 @@ class DocumentUploadSummaryController @Inject()(view: DocumentUploadSummary,
           Redirect(routes.Supply1614AController.show)
         } else if (canSupply1614Form(uploadedAttachments) && !areSupportingDocumentsComplete(attachmentDetails, uploadedAttachments)) {
           Redirect(routes.SupplySupportingDocumentsController.show)
+        } else if (isEnabled(VrsNewAttachmentJourney) && CheckYourAnswersReturn.isMarked(request, profile.registrationId)) {
+          Redirect(controllers.routes.SummaryController.show).removingFromSession(CheckYourAnswersReturn.sessionKey)
         } else {
           Redirect(controllers.routes.TaskListController.show.url)
         }

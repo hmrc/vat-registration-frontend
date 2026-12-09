@@ -15,6 +15,7 @@
  *@
 
 @import config.FrontendAppConfig
+@import models.api.{ExtraIdentityEvidence, ExtraTransactorIdentityEvidence, PrimaryIdentityEvidence, PrimaryTransactorIdentityEvidence}
 @import models.external.upscan.{Failed, InProgress, Ready, UpscanDetails}
 @import uk.gov.hmrc.govukfrontend.views.html.components._
 @import views.html.components._
@@ -77,7 +78,14 @@
 }
 
 @heading = @{
-    messages("vRSNewAttachmentsJourney.removeDocument.heading", documentType)
+    upscanDetails.attachmentType match {
+        case PrimaryIdentityEvidence | PrimaryTransactorIdentityEvidence =>
+            messages("vRSNewAttachmentsJourney.removeDocument.heading.proofOfIdentity")
+        case ExtraIdentityEvidence | ExtraTransactorIdentityEvidence =>
+            messages("vRSNewAttachmentsJourney.removeDocument.heading.identityEvidence")
+        case _ =>
+            messages("vRSNewAttachmentsJourney.removeDocument.heading", documentType)
+    }
 }
 
 @statusKey = @{

@@ -438,6 +438,10 @@ POST        /documents-required                                       controller
 GET         /postal-confirmation                                      controllers.attachments.PostalConfirmationController.show
 POST        /postal-confirmation                                      controllers.attachments.PostalConfirmationController.submit
 
+## Change To Posting Documents Page
+GET         /post-documents-change                                    controllers.attachments.PostDocumentsChangeController.show
+POST        /post-documents-change                                    controllers.attachments.PostDocumentsChangeController.submit
+
 ## Documents Post Page
 GET         /post-documents                                           controllers.attachments.DocumentsPostController.show
 GET         /post-vat2-documents                                      controllers.attachments.Vat2DocumentsPostController.show
@@ -449,6 +453,7 @@ GET         /post-documents-error                                     controller
 ## Upload Summary Page
 GET         /upload-summary                                           controllers.fileupload.UploadSummaryController.show
 GET         /upload-summary/upload/:attachmentType                    controllers.fileupload.UploadAttachmentController.show(attachmentType: String)
+POST        /upload-summary/identity-evidence-continue                controllers.fileupload.UploadAttachmentController.continue
 
 ## View Attachment Page
 GET        /attachment-details                                        controllers.fileupload.ViewAttachmentController.show

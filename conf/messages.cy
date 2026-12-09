@@ -936,6 +936,11 @@ cya.heading.aboutBusiness                            = Ynglŷn â’r busnes
 cya.heading.otherBusinessInvolvements                = Cysylltiadau busnes eraill
 cya.heading.vatRegDetails                            = Manylion cofrestru TAW
 cya.heading.obi                                      = {0} o gysylltiadau busnes eraill
+cya.heading.additionalDocuments                        = Dogfennau ychwanegol
+cya.additionalDocuments.method                         = Dull o gyflwyno
+cya.additionalDocuments.method.upload                  = Uwchlwytho
+cya.additionalDocuments.method.post                    = TODO-WELSH-PLACEHOLDER
+cya.additionalDocuments.uploadedDocuments              = Dogfennau wedi’u huwchlwytho
 
 # Error Pages
 error.errorTemplate.tryAgain                         = Rhowch gynnig arall arni
@@ -2021,10 +2026,16 @@ validation.document.upload.remove.missing       = Dewiswch ‘Iawn’ os ydych a
 
 # VRS New Attachment Journey - Remove Document
 vRSNewAttachmentsJourney.removeDocument.heading                              = Tynnu’r ddogfen {0}
+vRSNewAttachmentsJourney.removeDocument.heading.proofOfIdentity                 = TODO-WELSH-PLACEHOLDER
+vRSNewAttachmentsJourney.removeDocument.heading.identityEvidence                = TODO-WELSH-PLACEHOLDER
 vRSNewAttachmentsJourney.removeDocument.documentType.VAT2                    = VAT2
 vRSNewAttachmentsJourney.removeDocument.documentType.VAT51                   = VAT50/51
 vRSNewAttachmentsJourney.removeDocument.documentType.TaxRepresentativeAuthorisation = VAT1TR
 vRSNewAttachmentsJourney.removeDocument.documentType.VAT5L                   = VAT5L
+vRSNewAttachmentsJourney.removeDocument.documentType.PrimaryIdentityEvidence = Prawf o bwy ydych
+vRSNewAttachmentsJourney.removeDocument.documentType.PrimaryTransactorIdentityEvidence = Prawf o bwy ydych
+vRSNewAttachmentsJourney.removeDocument.documentType.ExtraIdentityEvidence = Tystiolaeth i brofi pwy ydych
+vRSNewAttachmentsJourney.removeDocument.documentType.ExtraTransactorIdentityEvidence = Tystiolaeth i brofi pwy ydych
 vRSNewAttachmentsJourney.removeDocument.table.documentType                   = Math o ddogfen
 vRSNewAttachmentsJourney.removeDocument.table.fileName                       = Enw’r ffeil
 vRSNewAttachmentsJourney.removeDocument.table.status                         = Statws
@@ -2293,3 +2304,12 @@ attachments.postalConfirmation.para2                              = A ydych am a
 attachments.postalConfirmation.bullet1                            = Iawn
 attachments.postalConfirmation.bullet2                            = Na, hoffwn eu huwchlwytho
 attachments.postalConfirmation.noText                             = Na, hoffwn eu huwchlwytho
+
+# POST DOCUMENTS CHANGE
+attachments.postDocumentsChange.title                  = TODO-WELSH-PLACEHOLDER
+attachments.postDocumentsChange.heading                = Anfon eich dogfennau drwy’r post
+attachments.postDocumentsChange.para1                  = Rydych eisoes wedi uwchlwytho’r holl ddogfennau sydd eu hangen arnom ar gyfer eich cais i gofrestru ar gyfer TAW.
+attachments.postDocumentsChange.para2                  = Bydd dewis anfon eich dogfennau drwy’r post nawr yn dileu’r holl ddogfennau rydych wedi’u huwchlwytho.
+attachments.postDocumentsChange.question               = A ydych am newid i anfon eich dogfennau drwy’r post o hyd?
+attachments.postDocumentsChange.no                     = Na, rwyf am aros gyda uwchlwytho
+attachments.postDocumentsChange.error.required         = TODO-WELSH-PLACEHOLDER

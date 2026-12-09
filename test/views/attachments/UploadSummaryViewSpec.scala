@@ -18,6 +18,7 @@ package views.attachments
 
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
+import models.api._
 import viewmodels._
 import views.VatRegViewSpec
 import views.html.attachments.UploadDocumentsNewJourney
@@ -29,22 +30,24 @@ class UploadSummaryViewSpec extends VatRegViewSpec {
   val view: UploadDocumentsNewJourney = app.injector.instanceOf[UploadDocumentsNewJourney]
 
   val notStartedRow: UploadSummaryRow = UploadSummaryRow(
-    id = "upload-row-VAT2", label = "VAT2", fileNames = Nil, status = UploadNotStarted, errorKey = None,
+    id = "upload-row-VAT2", attachmentType = VAT2, label = "VAT2", fileNames = Nil, status = UploadNotStarted, errorKey = None,
     action = Some(UploadSummaryAction("fileUpload.summary.upload", "/upload/VAT2", "VAT2")))
   val completedRow: UploadSummaryRow = UploadSummaryRow(
-    id = "upload-row-VAT51", label = "VAT50/51", fileNames = Seq("vat51.pdf"), status = UploadCompleted, errorKey = None,
+    id = "upload-row-VAT51", attachmentType = VAT51, label = "VAT50/51", fileNames = Seq("vat51.pdf"), status = UploadCompleted, errorKey = None,
     action = Some(UploadSummaryAction("fileUpload.summary.remove", "/remove/ref51", "VAT50/51")))
   val failedRow: UploadSummaryRow = UploadSummaryRow(
-    id = "upload-row-taxRepresentativeAuthorisation", label = "VAT1TR", fileNames = Nil, status = UploadFailed,
+    id = "upload-row-taxRepresentativeAuthorisation", attachmentType = TaxRepresentativeAuthorisation, label = "VAT1TR", fileNames = Nil, status = UploadFailed,
     errorKey = Some("fileUpload.summary.error.virus"),
     action = Some(UploadSummaryAction("fileUpload.summary.remove", "/remove/ref1tr", "VAT1TR")))
   val partlyDoneRow: UploadSummaryRow = UploadSummaryRow(
-    id = "upload-row-extraIdentityEvidence", label = "Identity evidence for Alice", fileNames = Seq("a.pdf", "b.pdf"),
+    id = "upload-row-extraIdentityEvidence", attachmentType = ExtraIdentityEvidence, label = "Identity evidence for Alice", fileNames = Seq("a.pdf", "b.pdf"),
     status = UploadPartlyDone, errorKey = None,
     action = Some(UploadSummaryAction("fileUpload.summary.upload", "/upload/extra", "Identity evidence for Alice")))
   val completedIdentityRow: UploadSummaryRow = UploadSummaryRow(
-    id = "upload-row-primaryIdentityEvidence", label = "Proof of identity for Alice", fileNames = Seq("passport.pdf"),
-    status = UploadCompleted, errorKey = None, action = None)
+    id = "upload-row-extraTransactorIdentityEvidence", attachmentType = ExtraTransactorIdentityEvidence,
+    label = "Identity evidence for Tom", fileNames = Seq("bill.pdf", "statement.pdf"),
+    status = UploadCompleted, errorKey = None,
+    action = Some(UploadSummaryAction("app.common.change", "/upload/extraTransactor", "Identity evidence for Tom")))
 
   val mixedRows: Seq[UploadSummaryRow] = Seq(notStartedRow, completedRow, failedRow, partlyDoneRow, completedIdentityRow)
 
@@ -85,7 +88,8 @@ class UploadSummaryViewSpec extends VatRegViewSpec {
         ("upload-row-VAT51", "VAT50/51", List("vat51.pdf"), "Completed", List(("Remove VAT50/51", "/remove/ref51"))),
         ("upload-row-taxRepresentativeAuthorisation", "VAT1TR Error: The selected file contains a virus", Nil, "Not uploaded", List(("Remove VAT1TR", "/remove/ref1tr"))),
         ("upload-row-extraIdentityEvidence", "Identity evidence for Alice", List("a.pdf", "b.pdf"), "In progress", List(("Upload Identity evidence for Alice", "/upload/extra"))),
-        ("upload-row-primaryIdentityEvidence", "Proof of identity for Alice", List("passport.pdf"), "Completed", Nil)
+        ("upload-row-extraTransactorIdentityEvidence", "Identity evidence for Tom", List("bill.pdf", "statement.pdf"), "Completed",
+          List(("Change Identity evidence for Tom", "/upload/extraTransactor")))
       )
     }
 
@@ -152,6 +156,9 @@ class UploadSummaryViewSpec extends VatRegViewSpec {
 
       unresolved mustBe Nil
       renderedRows(welshDoc).map(_.tag) mustBe List("Heb ddechrau", "Wedi cwblhau", "Heb ei uwchlwytho", "Ar waith", "Wedi cwblhau")
+      renderedRows(welshDoc).flatMap(_.actions.map(_._1)) mustBe List(
+        "Uwchlwytho VAT2", "Tynnu VAT50/51", "Tynnu VAT1TR", "Uwchlwytho Identity evidence for Alice", "Newid Identity evidence for Tom"
+      )
       welshDoc.select("form[action$=summary-continue] button.govuk-button").text mustBe "Yn eich blaen"
       welshDoc.select("h1").text mustBe "Uwchlwytho’ch dogfennau"
       welshDoc.select(".govuk-inset-text").text mustBe "Unwaith i chi ddechrau uwchlwytho’ch dogfennau, bydd gennych hyd at 6 diwrnod i gyflwyno’ch cais. Bydd angen i chi uwchlwytho’ch dogfennau eto os byddwch yn methu’r dyddiad cau hwn."

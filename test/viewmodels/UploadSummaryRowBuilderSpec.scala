@@ -164,7 +164,7 @@ class UploadSummaryRowBuilderSpec extends VatRegSpec {
       builder.build(List(LetterOfAuthority, OtherAttachments, VAT2), List(VAT2), Nil, None, None).map(_.map(_.label)) mustBe Some(Seq("VAT2"))
     }
 
-    "give no action to a Completed identity row but Upload to a Failed identity row" in {
+    "give a Completed Primary identity row a Remove action and a Completed Extra identity row a Change action, and Upload to a Failed identity row (R1, R2, R5)" in {
       val completed = build(
         required = List(IdentityEvidence),
         incomplete = Nil,
@@ -175,8 +175,14 @@ class UploadSummaryRowBuilderSpec extends VatRegSpec {
         )
       )
       completed.map(r => (r.status, r.fileNames, r.action)) mustBe Seq(
-        (UploadCompleted, Seq("passport.pdf"), None),
-        (UploadCompleted, Seq("utility-bill.pdf", "bank-statement.pdf"), None)
+        (
+          UploadCompleted, Seq("passport.pdf"),
+          Some(UploadSummaryAction("fileUpload.summary.remove", controllers.fileupload.routes.RemoveDocumentController.show("primary-ready-ref").url, s"Proof of identity for $applicantName"))
+        ),
+        (
+          UploadCompleted, Seq("utility-bill.pdf", "bank-statement.pdf"),
+          Some(UploadSummaryAction("app.common.change", controllers.fileupload.routes.UploadAttachmentController.show("extraIdentityEvidence").url, s"Identity evidence for $applicantName"))
+        )
       )
 
       val failed = build(
@@ -187,6 +193,59 @@ class UploadSummaryRowBuilderSpec extends VatRegSpec {
       failed.map(r => (r.status, r.action.map(_.messageKey))) mustBe Seq(
         (UploadFailed, Some("fileUpload.summary.upload")),
         (UploadNotStarted, Some("fileUpload.summary.upload"))
+      )
+    }
+
+    "give the transactor identity rows the same Remove and Change actions, pointing at the transactor records (R1, R2)" in {
+      val rows = build(
+        required = List(TransactorIdentityEvidence),
+        incomplete = Nil,
+        upscan = Seq(
+          details(PrimaryTransactorIdentityEvidence, "transactor-primary-ref", Ready, fileName = Some("transactor-passport.pdf")),
+          details(ExtraTransactorIdentityEvidence, "transactor-extra-ref", Ready, fileName = Some("transactor-bill.pdf"))
+        )
+      )
+
+      rows.map(r => r.action.map(a => (a.messageKey, a.url, a.hiddenText))) mustBe Seq(
+        Some(("fileUpload.summary.remove", controllers.fileupload.routes.RemoveDocumentController.show("transactor-primary-ref").url, s"Proof of identity for $transactorName")),
+        Some(("app.common.change", controllers.fileupload.routes.UploadAttachmentController.show("extraTransactorIdentityEvidence").url, s"Identity evidence for $transactorName"))
+      )
+    }
+
+    "point a Completed Primary row with two Ready records at the first record (R3)" in {
+      val rows = build(
+        required = List(IdentityEvidence),
+        incomplete = Nil,
+        upscan = Seq(
+          details(PrimaryIdentityEvidence, "primary-first-ref", Ready, fileName = Some("first.pdf")),
+          details(PrimaryIdentityEvidence, "primary-second-ref", Ready, fileName = Some("second.pdf")),
+          details(ExtraIdentityEvidence, "extra-ref", Ready, fileName = Some("extra.pdf"))
+        )
+      )
+
+      val primary = rowFor(rows, s"Proof of identity for $applicantName")
+      primary.fileNames mustBe Seq("first.pdf", "second.pdf")
+      primary.action.map(_.url) mustBe Some(controllers.fileupload.routes.RemoveDocumentController.show("primary-first-ref").url)
+    }
+
+    "give a Completed Primary row with no Ready record no action and a Completed Extra row with no Ready record a Change action (R4)" in {
+      val rows = build(required = List(IdentityEvidence), incomplete = Nil)
+
+      rows.map(r => (r.status, r.action.map(_.messageKey))) mustBe Seq(
+        (UploadCompleted, None),
+        (UploadCompleted, Some("app.common.change"))
+      )
+    }
+
+    "carry the attachment type of every row (R6)" in {
+      val rows = build(
+        required = List(VAT2, VAT51, TaxRepresentativeAuthorisation, VAT5L, IdentityEvidence, TransactorIdentityEvidence),
+        incomplete = Nil
+      )
+
+      rows.map(_.attachmentType) mustBe Seq(
+        VAT2, VAT51, TaxRepresentativeAuthorisation, VAT5L,
+        PrimaryIdentityEvidence, ExtraIdentityEvidence, PrimaryTransactorIdentityEvidence, ExtraTransactorIdentityEvidence
       )
     }
 

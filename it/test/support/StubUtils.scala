@@ -520,6 +520,20 @@ trait StubUtils {
       )
       builder
     }
+
+    def fetchAllUpscanDetailsFails(status: Int, regId: String = "1"): PreconditionBuilder = {
+      stubFor(get(urlPathEqualTo(s"/vatreg/$regId/upscan-file-details"))
+        .willReturn(aResponse().withStatus(status)))
+      builder
+    }
+
+    def deleteAttachmentsFails(status: Int, regId: String = "1"): PreconditionBuilder = {
+      stubFor(
+        delete(urlPathMatching(s"/vatreg/$regId/upscan-file-details"))
+          .willReturn(aResponse().withStatus(status))
+      )
+      builder
+    }
   }
 
   case class AttachmentsApiStub()(implicit builder: PreconditionBuilder) {
@@ -527,6 +541,18 @@ trait StubUtils {
       stubFor(get(urlPathEqualTo(s"/vatreg/$regId/attachments"))
         .willReturn(ok(Json.stringify(Json.toJson[List[AttachmentType]](attachments)))
         ))
+      builder
+    }
+
+    def getAttachmentsFails(status: Int, regId: String = "1"): PreconditionBuilder = {
+      stubFor(get(urlPathEqualTo(s"/vatreg/$regId/attachments"))
+        .willReturn(aResponse().withStatus(status)))
+      builder
+    }
+
+    def getIncompleteAttachmentsFails(status: Int, regId: String = "1"): PreconditionBuilder = {
+      stubFor(get(urlPathEqualTo(s"/vatreg/$regId/incomplete-attachments"))
+        .willReturn(aResponse().withStatus(status)))
       builder
     }
 

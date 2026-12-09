@@ -936,6 +936,11 @@ cya.heading.aboutBusiness                            = About the business
 cya.heading.otherBusinessInvolvements                = Other business involvements
 cya.heading.vatRegDetails                            = VAT Registration Details
 cya.heading.obi                                      = {0} other business involvement
+cya.heading.additionalDocuments                        = Additional documents
+cya.additionalDocuments.method                         = Method of submission
+cya.additionalDocuments.method.upload                  = Upload
+cya.additionalDocuments.method.post                    = Post
+cya.additionalDocuments.uploadedDocuments              = Uploaded documents
 
 # Error Pages
 error.errorTemplate.tryAgain                         = Try again
@@ -1534,6 +1539,15 @@ attachments.postalConfirmation.bullet1                            = Yes
 attachments.postalConfirmation.bullet2                            = No, I want to upload them
 attachments.postalConfirmation.noText                             = No, I want to upload them
 
+# POST DOCUMENTS CHANGE
+attachments.postDocumentsChange.title                  = Change to posting your documents
+attachments.postDocumentsChange.heading                = Posting your documents
+attachments.postDocumentsChange.para1                  = You have already uploaded all the documents we need for your VAT registration application.
+attachments.postDocumentsChange.para2                  = Choosing to post your documents now will delete all the documents you’ve uploaded.
+attachments.postDocumentsChange.question               = Do you still want to change to posting your documents?
+attachments.postDocumentsChange.no                     = No, I want to stay with uploading
+attachments.postDocumentsChange.error.required         = Select yes if you still want to change to posting your documents
+
 # POSTAL ERROR
 attachments.documentsPostError.title                              = Upload is already in progress
 
@@ -2013,10 +2027,16 @@ validation.document.upload.remove.missing       = Select yes if you want to remo
 
 # VRS New Attachment Journey - Remove Document
 vRSNewAttachmentsJourney.removeDocument.heading                              = Remove {0} document
+vRSNewAttachmentsJourney.removeDocument.heading.proofOfIdentity                 = Remove proof of identity
+vRSNewAttachmentsJourney.removeDocument.heading.identityEvidence                = Remove identity evidence
 vRSNewAttachmentsJourney.removeDocument.documentType.VAT2                    = VAT2
 vRSNewAttachmentsJourney.removeDocument.documentType.VAT51                   = VAT50/51
 vRSNewAttachmentsJourney.removeDocument.documentType.TaxRepresentativeAuthorisation = VAT1TR
 vRSNewAttachmentsJourney.removeDocument.documentType.VAT5L                   = VAT5L
+vRSNewAttachmentsJourney.removeDocument.documentType.PrimaryIdentityEvidence = Proof of identity
+vRSNewAttachmentsJourney.removeDocument.documentType.PrimaryTransactorIdentityEvidence = Proof of identity
+vRSNewAttachmentsJourney.removeDocument.documentType.ExtraIdentityEvidence = Identity evidence
+vRSNewAttachmentsJourney.removeDocument.documentType.ExtraTransactorIdentityEvidence = Identity evidence
 vRSNewAttachmentsJourney.removeDocument.table.documentType                   = Document type
 vRSNewAttachmentsJourney.removeDocument.table.fileName                       = File name
 vRSNewAttachmentsJourney.removeDocument.table.status                         = Status

@@ -62,7 +62,7 @@ extends BaseController with SessionProfile with FeatureToggleSupport {
           }
         } yield {
           rowBuilder.build(required, incomplete, upscanDetails, applicantName, transactorName) match {
-            case Some(rows) => Ok(view(rows))
+            case Some(rows) => CheckYourAnswersReturn.markIfRequested(Ok(view(rows)))
             case None => Redirect(controllers.routes.TaskListController.show)
           }
         }

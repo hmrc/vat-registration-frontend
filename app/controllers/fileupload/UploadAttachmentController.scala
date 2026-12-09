@@ -22,7 +22,7 @@ import featuretoggle.FeatureSwitch.VrsNewAttachmentJourney
 import featuretoggle.FeatureToggleSupport
 import models.CurrentProfile
 import models.api.{AttachmentType, ExtraIdentityEvidence, ExtraTransactorIdentityEvidence, PrimaryIdentityEvidence, PrimaryTransactorIdentityEvidence}
-import models.external.upscan.{Failed, UpscanResponse}
+import models.external.upscan.{Failed, Ready, UpscanDetails, UpscanResponse}
 import play.api.mvc.{Action, AnyContent, Request, Result}
 import play.twirl.api.Html
 import services._
@@ -58,13 +58,63 @@ class UploadAttachmentController @Inject()(viewNewAttachmentJourney: UploadDocum
           case Some(requested) =>
             attachmentsService.getIncompleteAttachments(profile.registrationId).flatMap { incomplete =>
               if (incomplete.contains(requested)) {
-                servePage(requested, attachmentType, incomplete)
+                servePage(requested, attachmentType, incomplete).map(CheckYourAnswersReturn.markIfRequested(_))
               } else {
-                summary
+                requested match {
+                  case ExtraIdentityEvidence =>
+                    serveUploaded(requested, incomplete, applicantName)
+                  case ExtraTransactorIdentityEvidence =>
+                    serveUploaded(requested, incomplete, transactorName)
+                  case _ =>
+                    summary
+                }
               }
             }
         }
   }
+
+  def continue: Action[AnyContent] = isAuthenticatedWithProfile {
+    implicit request =>
+      implicit profile =>
+        if (isEnabled(VrsNewAttachmentJourney) && CheckYourAnswersReturn.isMarked(request, profile.registrationId)) {
+          attachmentsService.getIncompleteAttachments(profile.registrationId).map { incomplete =>
+            if (incomplete.isEmpty) {
+              Redirect(controllers.routes.SummaryController.show).removingFromSession(CheckYourAnswersReturn.sessionKey)
+            } else {
+              Redirect(routes.UploadSummaryController.show)
+            }
+          }
+        } else {
+          Future.successful(Redirect(routes.UploadSummaryController.show))
+        }
+  }
+
+  private def applicantName(implicit request: Request[_], profile: CurrentProfile): Future[Option[String]] =
+    applicantDetailsService.getApplicantDetails.map(_.personalDetails.map(_.fullName))
+
+  private def transactorName(implicit request: Request[_], profile: CurrentProfile): Future[Option[String]] =
+    transactorDetailsService.getTransactorDetails.map(_.personalDetails.map(_.fullName))
+
+  private def serveUploaded(requested: AttachmentType, incomplete: List[AttachmentType], optName: => Future[Option[String]])
+                           (implicit request: Request[_], profile: CurrentProfile): Future[Result] =
+    uploadedFiles(requested).flatMap {
+      case Nil =>
+        Future.successful(Redirect(routes.UploadSummaryController.show))
+      case files =>
+        optName.map { name =>
+          CheckYourAnswersReturn.markIfRequested(Ok(viewIdentityEvidence(
+            None, name, uploadedCount(requested, incomplete), files, None
+          )))
+        }
+    }
+
+  private def uploadedFiles(requested: AttachmentType)(implicit request: Request[_], profile: CurrentProfile): Future[Seq[UpscanDetails]] =
+    upscanService.fetchAllUpscanDetails(profile.registrationId).map { records =>
+      records.filter(r => r.attachmentType == requested && r.fileStatus == Ready)
+    }
+
+  private def uploadedCount(requested: AttachmentType, incomplete: List[AttachmentType]): Int =
+    UploadAttachmentController.extraIdentityEvidenceRequired - incomplete.count(_ == requested)
 
   private def servePage(requested: AttachmentType, token: String, incomplete: List[AttachmentType])
                        (implicit request: Request[_], profile: CurrentProfile): Future[Result] =
@@ -94,15 +144,15 @@ class UploadAttachmentController @Inject()(viewNewAttachmentJourney: UploadDocum
           viewProofOfIdentity(upscanResponse, optPerson, optErrorCode)
         }
       case ExtraIdentityEvidence =>
-        val uploadedCount = UploadAttachmentController.extraIdentityEvidenceRequired - incomplete.count(_ == requested)
-        applicantDetailsService.getApplicantDetails.map(_.personalDetails.map(_.fullName)).map { optName =>
-          viewIdentityEvidence(upscanResponse, optName, uploadedCount, optErrorCode)
-        }
+        for {
+          files <- uploadedFiles(requested)
+          optName <- applicantName
+        } yield viewIdentityEvidence(Some(upscanResponse), optName, uploadedCount(requested, incomplete), files, optErrorCode)
       case ExtraTransactorIdentityEvidence =>
-        val uploadedCount = UploadAttachmentController.extraIdentityEvidenceRequired - incomplete.count(_ == requested)
-        transactorDetailsService.getTransactorDetails.map(_.personalDetails.map(_.fullName)).map { optName =>
-          viewIdentityEvidence(upscanResponse, optName, uploadedCount, optErrorCode)
-        }
+        for {
+          files <- uploadedFiles(requested)
+          optName <- transactorName
+        } yield viewIdentityEvidence(Some(upscanResponse), optName, uploadedCount(requested, incomplete), files, optErrorCode)
       case _ =>
         uploadDocumentHint.build(requested).map { hintHtml =>
           viewNewAttachmentJourney(upscanResponse, Some(hintHtml), requested, optErrorCode)

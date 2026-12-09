@@ -24,6 +24,7 @@ import play.api.http.HeaderNames
 import play.api.http.Status.OK
 import play.api.libs.ws.WSResponse
 import play.api.test.Helpers._
+import support.SessionCookieBaker
 
 import java.time.LocalDateTime
 import scala.jdk.CollectionConverters._
@@ -51,6 +52,18 @@ class DocumentUploadSummaryControllerISpec extends ControllerISpec {
     fileStatus = Ready,
     uploadDetails = Some(UploadDetails("test-file", "image/gif", LocalDateTime.now(), "checksum", 100))
   )
+
+  val returnFlag: String = CheckYourAnswersReturn.sessionKey
+  val cyaUrl: String = controllers.routes.SummaryController.show.url
+  val taskListUrl: String = controllers.routes.TaskListController.show.url
+
+  def cookieWithFlag(registrationId: String): (String, String) =
+    HeaderNames.COOKIE -> SessionCookieBaker.cookieValue(SessionCookieBaker.cookieData() + (returnFlag -> registrationId))
+
+  def flagIn(res: WSResponse): Option[String] =
+    res.cookie("mdtp").map(SessionCookieBaker.getCookieData).flatMap(_.collectFirst { case (key, value) if key.endsWith(returnFlag) => value })
+
+  def cookieIssued(res: WSResponse): Boolean = res.cookie("mdtp").isDefined
 
   override def afterEach(): Unit = {
     super.afterEach()
@@ -229,6 +242,118 @@ class DocumentUploadSummaryControllerISpec extends ControllerISpec {
 
       res.status mustBe SEE_OTHER
       res.header(HeaderNames.LOCATION) mustBe Some(controllers.routes.TaskListController.show.url)
+    }
+  }
+
+  s"POST $continueUrl returning from Check your answers with VrsNewAttachmentJourney" must {
+    "return to Check your answers and clear the marker when the marker is for this registration and nothing is outstanding (C1)" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given()
+        .user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(testUpscanDetails)
+        .attachmentsApi.getIncompleteAttachments(List.empty[AttachmentType])
+        .registrationApi.getSection[Attachments](Some(Attachments(Some(Upload))))
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(continueUrl)(cookieWithFlag("1")).post(""))
+
+      res.status mustBe SEE_OTHER
+      res.header(HeaderNames.LOCATION) mustBe Some(cyaUrl)
+      cookieIssued(res) mustBe true
+      flagIn(res) mustBe None
+    }
+
+    "go to the task list when there is no marker, as before (C2)" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given()
+        .user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(testUpscanDetails)
+        .attachmentsApi.getIncompleteAttachments(List.empty[AttachmentType])
+        .registrationApi.getSection[Attachments](Some(Attachments(Some(Upload))))
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(continueUrl).post(""))
+
+      res.status mustBe SEE_OTHER
+      res.header(HeaderNames.LOCATION) mustBe Some(taskListUrl)
+    }
+
+    "go to the task list and leave the marker alone when the marker is for a different registration (C3)" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given()
+        .user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(testUpscanDetails)
+        .attachmentsApi.getIncompleteAttachments(List.empty[AttachmentType])
+        .registrationApi.getSection[Attachments](Some(Attachments(Some(Upload))))
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(continueUrl)(cookieWithFlag("99")).post(""))
+
+      res.status mustBe SEE_OTHER
+      res.header(HeaderNames.LOCATION) mustBe Some(taskListUrl)
+      flagIn(res) mustBe Some("99")
+    }
+
+    "go to the task list and leave the marker alone when VrsNewAttachmentJourney is disabled (C4)" in new Setup {
+      disable(VrsNewAttachmentJourney)
+      given()
+        .user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(testUpscanDetails)
+        .attachmentsApi.getIncompleteAttachments(List.empty[AttachmentType])
+        .registrationApi.getSection[Attachments](Some(Attachments(Some(Upload))))
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(continueUrl)(cookieWithFlag("1")).post(""))
+
+      res.status mustBe SEE_OTHER
+      res.header(HeaderNames.LOCATION) mustBe Some(taskListUrl)
+      flagIn(res) mustBe Some("1")
+    }
+
+    "keep going to Upload Document and keep the marker when something is incomplete (C5)" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given()
+        .user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(testUpscanDetails)
+        .attachmentsApi.getIncompleteAttachments(List(VAT5L))
+        .registrationApi.getSection[Attachments](Some(Attachments(Some(Upload))))
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(continueUrl)(cookieWithFlag("1")).post(""))
+
+      res.status mustBe SEE_OTHER
+      res.header(HeaderNames.LOCATION) mustBe Some(routes.UploadDocumentController.show.url)
+      flagIn(res) mustBe Some("1")
+    }
+
+    "keep going to Supply 1614A and keep the marker when the 1614 questions are outstanding (C6)" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given()
+        .user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(testUpscanDetails :+ attachmentDetails(VAT5L))
+        .attachmentsApi.getIncompleteAttachments(List.empty[AttachmentType])
+        .registrationApi.getSection[Attachments](Some(Attachments(Some(Upload))))
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(continueUrl)(cookieWithFlag("1")).post(""))
+
+      res.status mustBe SEE_OTHER
+      res.header(HeaderNames.LOCATION) mustBe Some(routes.Supply1614AController.show.url)
+      flagIn(res) mustBe Some("1")
+    }
+
+    "return an error instead of redirecting when the incomplete attachments lookup fails (C7)" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given()
+        .user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(testUpscanDetails)
+        .attachmentsApi.getIncompleteAttachmentsFails(INTERNAL_SERVER_ERROR)
+        .registrationApi.getSection[Attachments](Some(Attachments(Some(Upload))))
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(continueUrl)(cookieWithFlag("1")).post(""))
+
+      res.status mustBe INTERNAL_SERVER_ERROR
     }
   }
 

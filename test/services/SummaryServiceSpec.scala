@@ -23,7 +23,8 @@ import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.when
 import play.api.i18n.{Lang, Messages, MessagesApi}
 import testHelpers.VatRegSpec
-import uk.gov.hmrc.govukfrontend.views.viewmodels.accordion.Accordion
+import uk.gov.hmrc.govukfrontend.views.viewmodels.accordion.{Accordion, Section}
+import uk.gov.hmrc.govukfrontend.views.viewmodels.content.{HtmlContent, Text}
 import viewmodels.SummaryCheckYourAnswersBuilder
 import play.api.mvc.Request
 import play.api.test.FakeRequest
@@ -34,14 +35,21 @@ class SummaryServiceSpec extends VatRegSpec {
 
   implicit val fakeRequest: Request[_] = FakeRequest()
 
+  val builderAccordion: Accordion = Accordion(items = Seq(
+    Section(headingContent = Text("first"), content = HtmlContent("first content")),
+    Section(headingContent = Text("second"), content = HtmlContent("second content"))
+  ))
+
   class Setup {
     implicit val appConfig: FrontendAppConfig = app.injector.instanceOf[FrontendAppConfig]
     val messagesApi: MessagesApi = app.injector.instanceOf[MessagesApi]
     implicit val messages: Messages = messagesApi.preferred(Seq(Lang("en")))
     val mockSummaryCheckYourAnswersBuilder: SummaryCheckYourAnswersBuilder = mock[SummaryCheckYourAnswersBuilder]
+    val mockAdditionalDocumentsSummaryService: AdditionalDocumentsSummaryService = mock[AdditionalDocumentsSummaryService]
     val testService: SummaryService = new SummaryService(
       mockVatRegistrationService,
-      mockSummaryCheckYourAnswersBuilder
+      mockSummaryCheckYourAnswersBuilder,
+      mockAdditionalDocumentsSummaryService
     )
   }
 
@@ -51,9 +59,24 @@ class SummaryServiceSpec extends VatRegSpec {
       when(mockVatRegistrationService.getVatScheme(any(), any(), any()))
         .thenReturn(Future.successful(testVatScheme))
       when(mockSummaryCheckYourAnswersBuilder.generateSummaryAccordion(ArgumentMatchers.eq(testVatScheme))(ArgumentMatchers.eq(messages), ArgumentMatchers.eq(appConfig), ArgumentMatchers.any()))
-        .thenReturn(Accordion())
+        .thenReturn(builderAccordion)
+      when(mockAdditionalDocumentsSummaryService.getSection(ArgumentMatchers.eq(testVatScheme))(any(), any(), any(), any()))
+        .thenReturn(Future.successful(None))
 
-      await(testService.getSummaryData) mustBe Accordion()
+      await(testService.getSummaryData) mustBe builderAccordion
+    }
+
+    "append the additional documents section last when there is one" in new Setup {
+      val testVatScheme: VatScheme = validVatScheme.copy(eligibilityJson = Some(fullEligibilityDataJson))
+      val additionalSection: Section = Section(headingContent = Text("additional"), content = HtmlContent("additional content"))
+      when(mockVatRegistrationService.getVatScheme(any(), any(), any()))
+        .thenReturn(Future.successful(testVatScheme))
+      when(mockSummaryCheckYourAnswersBuilder.generateSummaryAccordion(ArgumentMatchers.eq(testVatScheme))(ArgumentMatchers.eq(messages), ArgumentMatchers.eq(appConfig), ArgumentMatchers.any()))
+        .thenReturn(builderAccordion)
+      when(mockAdditionalDocumentsSummaryService.getSection(ArgumentMatchers.eq(testVatScheme))(any(), any(), any(), any()))
+        .thenReturn(Future.successful(Some(additionalSection)))
+
+      await(testService.getSummaryData) mustBe Accordion(items = builderAccordion.items :+ additionalSection)
     }
   }
 }

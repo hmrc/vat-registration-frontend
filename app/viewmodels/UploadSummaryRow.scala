@@ -36,6 +36,7 @@ case object UploadFailed extends UploadSummaryStatus
 case class UploadSummaryAction(messageKey: String, url: String, hiddenText: String)
 
 case class UploadSummaryRow(id: String,
+                            attachmentType: AttachmentType,
                             label: String,
                             fileNames: Seq[String],
                             status: UploadSummaryStatus,
@@ -103,12 +104,16 @@ class UploadSummaryRowBuilder {
     def uploadAction: Option[UploadSummaryAction] =
       token.map(t => UploadSummaryAction(UploadActionKey, routes.UploadAttachmentController.show(t).url, label))
 
+    def changeAction: Option[UploadSummaryAction] =
+      token.map(t => UploadSummaryAction(ChangeActionKey, routes.UploadAttachmentController.show(t).url, label))
+
     def removeAction(record: Option[UpscanDetails]): Option[UploadSummaryAction] =
       record.map(r => UploadSummaryAction(RemoveActionKey, routes.RemoveDocumentController.show(r.reference).url, label))
 
     val action: Option[UploadSummaryAction] = status match {
       case UploadNotStarted | UploadPartlyDone => uploadAction
-      case UploadCompleted if isFormRow => removeAction(ready.headOption)
+      case UploadCompleted if isFormRow || PrimaryIdentityTypes.contains(attachmentType) => removeAction(ready.headOption)
+      case UploadCompleted if ExtraIdentityTypes.contains(attachmentType) => changeAction
       case UploadCompleted => None
       case UploadFailed if isFormRow => removeAction(firstFailed)
       case UploadFailed => uploadAction
@@ -124,6 +129,7 @@ class UploadSummaryRowBuilder {
 
     UploadSummaryRow(
       id = RowIdPrefix + token.getOrElse(attachmentType.typeName),
+      attachmentType = attachmentType,
       label = label,
       fileNames = ready.flatMap(_.uploadDetails.map(_.fileName)),
       status = status,
@@ -136,6 +142,8 @@ class UploadSummaryRowBuilder {
 object UploadSummaryRowBuilder {
   val FormTypes: Seq[AttachmentType] = Seq(VAT2, VAT51, TaxRepresentativeAuthorisation, VAT5L)
   val IdentityParents: Seq[AttachmentType] = Seq(IdentityEvidence, TransactorIdentityEvidence)
+  val PrimaryIdentityTypes: Seq[AttachmentType] = Seq(PrimaryIdentityEvidence, PrimaryTransactorIdentityEvidence)
+  val ExtraIdentityTypes: Seq[AttachmentType] = Seq(ExtraIdentityEvidence, ExtraTransactorIdentityEvidence)
 
   val RowIdPrefix = "upload-row-"
   val FormLabelKeyPrefix = "vRSNewAttachmentsJourney.removeDocument.documentType."
@@ -143,6 +151,7 @@ object UploadSummaryRowBuilder {
   val IdentityEvidenceKey = "fileUpload.summary.identityEvidence"
   val UploadActionKey = "fileUpload.summary.upload"
   val RemoveActionKey = "fileUpload.summary.remove"
+  val ChangeActionKey = "app.common.change"
   val VirusErrorKey = "fileUpload.summary.error.virus"
   val NotUploadedErrorKey = "fileUpload.summary.error.notUploaded"
   val InvalidFileTypeErrorKey = "fileUpload.error.InvalidFileType"
