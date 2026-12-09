@@ -178,16 +178,16 @@ class RemoveDocumentViewSpec extends VatRegViewSpec {
     def welshRender(attachmentType: AttachmentType): Document =
       Jsoup.parse(view(upscanDetails(attachmentType, Ready))(request, welshMessages, appConfig).body)
 
-    "use the Welsh document types and the placeholder headings" in {
+    "use the Welsh document types and headings" in {
       Seq(
-        (PrimaryIdentityEvidence, "Prawf o bwy ydych"),
-        (PrimaryTransactorIdentityEvidence, "Prawf o bwy ydych"),
-        (ExtraIdentityEvidence, "Tystiolaeth i brofi pwy ydych"),
-        (ExtraTransactorIdentityEvidence, "Tystiolaeth i brofi pwy ydych")
-      ).foreach { case (attachmentType, documentType) =>
+        (PrimaryIdentityEvidence, "Prawf o bwy ydych", "Tynnu prawf o bwy ydych"),
+        (PrimaryTransactorIdentityEvidence, "Prawf o bwy ydych", "Tynnu prawf o bwy ydych"),
+        (ExtraIdentityEvidence, "Tystiolaeth i brofi pwy ydych", "Tynnu tystiolaeth i brofi pwy ydych"),
+        (ExtraTransactorIdentityEvidence, "Tystiolaeth i brofi pwy ydych", "Tynnu tystiolaeth i brofi pwy ydych")
+      ).foreach { case (attachmentType, documentType, heading) =>
         val welshDoc = welshRender(attachmentType)
         welshDoc.select("main table tbody tr th").text() mustBe documentType
-        welshDoc.select("h1").text mustBe "TODO-WELSH-PLACEHOLDER"
+        welshDoc.select("h1").text mustBe heading
       }
     }
   }

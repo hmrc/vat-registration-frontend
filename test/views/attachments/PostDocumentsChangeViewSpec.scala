@@ -47,13 +47,13 @@ class PostDocumentsChangeViewSpec extends VatRegViewSpec {
 
   object Welsh {
     val heading = "Anfon eich dogfennau drwy’r post"
-    val title = "TODO-WELSH-PLACEHOLDER"
+    val title = "Newid i anfon eich dogfennau drwy’r post"
     val para1 = "Rydych eisoes wedi uwchlwytho’r holl ddogfennau sydd eu hangen arnom ar gyfer eich cais i gofrestru ar gyfer TAW."
     val para2 = "Bydd dewis anfon eich dogfennau drwy’r post nawr yn dileu’r holl ddogfennau rydych wedi’u huwchlwytho."
     val question = "A ydych am newid i anfon eich dogfennau drwy’r post o hyd?"
     val yes = "Iawn"
     val no = "Na, rwyf am aros gyda uwchlwytho"
-    val error = "TODO-WELSH-PLACEHOLDER"
+    val error = "Dewiswch ‘Iawn’ os ydych am newid i anfon eich dogfennau drwy’r post o hyd"
   }
 
   "The post documents change page" must {

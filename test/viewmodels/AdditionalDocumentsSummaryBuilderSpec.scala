@@ -201,7 +201,7 @@ class AdditionalDocumentsSummaryBuilderSpec extends VatRegSpec {
       linkTextOf(rowWithChangeLink(upload, uploadSummaryHref("VAT2"))) mustBe "Newid"
 
       val post = render(Post, Nil, welshMessages)
-      valueOf(rowWithChangeLink(post, "/attachment-method")) mustBe "TODO-WELSH-PLACEHOLDER"
+      valueOf(rowWithChangeLink(post, "/attachment-method")) mustBe "Postio"
     }
   }
 }
