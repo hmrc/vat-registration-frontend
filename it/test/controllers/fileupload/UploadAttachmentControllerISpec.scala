@@ -188,6 +188,32 @@ class UploadAttachmentControllerISpec extends ControllerISpec {
       (withoutError.select(".govuk-error-summary__list a").size, withoutError.select("#file-upload-1-error").size) mustBe ((0, 0))
     }
 
+    "send a successful VAT5L upload into the VAT5L documents flow, and any other form to the standard uploading page" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      givenBase(List(VAT2, VAT5L), stored = Some(VAT5L))
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      await(buildClient(urlFor("VAT5L")).get()).status mustBe OK
+
+      verify(1, postRequestedFor(urlPathEqualTo(initiatePath))
+        .withRequestBody(containing(routes.UploadingVat5LDocumentController.show.url + "\"")))
+      verify(0, postRequestedFor(urlPathEqualTo(initiatePath))
+        .withRequestBody(containing(routes.UploadingDocumentController.show.url + "\"")))
+    }
+
+    "send a successful VAT2 upload to the standard uploading page" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      givenBase(List(VAT2, VAT5L), stored = Some(VAT2))
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      await(buildClient(urlFor("VAT2")).get()).status mustBe OK
+
+      verify(1, postRequestedFor(urlPathEqualTo(initiatePath))
+        .withRequestBody(containing(routes.UploadingDocumentController.show.url + "\"")))
+      verify(0, postRequestedFor(urlPathEqualTo(initiatePath))
+        .withRequestBody(containing(routes.UploadingVat5LDocumentController.show.url + "\"")))
+    }
+
     "ask upscan to return to this same type's upload page on error" in new Setup {
       enable(VrsNewAttachmentJourney)
       givenBase(List(VAT2, VAT5L), stored = Some(VAT5L))

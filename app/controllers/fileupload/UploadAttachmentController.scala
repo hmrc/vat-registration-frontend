@@ -21,7 +21,7 @@ import controllers.BaseController
 import featuretoggle.FeatureSwitch.VrsNewAttachmentJourney
 import featuretoggle.FeatureToggleSupport
 import models.CurrentProfile
-import models.api.{AttachmentType, ExtraIdentityEvidence, ExtraTransactorIdentityEvidence, PrimaryIdentityEvidence, PrimaryTransactorIdentityEvidence}
+import models.api.{AttachmentType, ExtraIdentityEvidence, ExtraTransactorIdentityEvidence, PrimaryIdentityEvidence, PrimaryTransactorIdentityEvidence, VAT5L}
 import models.external.upscan.{Failed, Ready, UpscanDetails, UpscanResponse}
 import play.api.mvc.{Action, AnyContent, Request, Result}
 import play.twirl.api.Html
@@ -123,10 +123,15 @@ class UploadAttachmentController @Inject()(viewNewAttachmentJourney: UploadDocum
       upscanResponse <- upscanService.initiateUpscan(
         profile.registrationId,
         requested,
-        errorRedirectUrl = routes.UploadAttachmentController.show(token).url
+        errorRedirectUrl = routes.UploadAttachmentController.show(token).url,
+        successRedirectUrl = successRedirectUrl(requested)
       )
       page <- renderPage(requested, incomplete, upscanResponse)
     } yield Ok(page).addingToSession("reference" -> upscanResponse.reference)
+
+  private def successRedirectUrl(requested: AttachmentType): String =
+    if (requested == VAT5L) routes.UploadingVat5LDocumentController.show.url
+    else routes.UploadingDocumentController.show.url
 
   private def deleteFailedRecords(requested: AttachmentType)(implicit request: Request[_], profile: CurrentProfile): Future[Seq[Boolean]] =
     upscanService.fetchAllUpscanDetails(profile.registrationId).flatMap { records =>

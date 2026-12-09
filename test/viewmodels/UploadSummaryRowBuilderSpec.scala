@@ -267,6 +267,30 @@ class UploadSummaryRowBuilderSpec extends VatRegSpec {
       )
     }
 
+    "give a Completed VAT5L row a Change action to the uploaded VAT5L documents page, and a Failed VAT5L row a Remove action" in {
+      val completed = build(
+        required = List(VAT2, VAT5L),
+        incomplete = Nil,
+        upscan = Seq(
+          details(VAT2, "vat2-ready-ref", Ready, fileName = Some("vat2.pdf")),
+          details(VAT5L, "vat5l-ready-ref", Ready, fileName = Some("vat5l.pdf"))
+        )
+      )
+      val failed = build(
+        required = List(VAT5L),
+        incomplete = List(VAT5L),
+        upscan = Seq(details(VAT5L, "vat5l-failed-ref", Failed, failureReason = Some(FailureDetails.unknownKey)))
+      )
+
+      completed.map(r => (r.status, r.action.map(a => (a.messageKey, a.url, a.hiddenText)))) mustBe Seq(
+        (UploadCompleted, Some(("fileUpload.summary.remove", controllers.fileupload.routes.RemoveDocumentController.show("vat2-ready-ref").url, "VAT2"))),
+        (UploadCompleted, Some(("app.common.change", controllers.fileupload.routes.UploadedVat5LDocumentsController.show.url, "VAT5L")))
+      )
+      failed.map(r => (r.status, r.action.map(a => (a.messageKey, a.url)))) mustBe Seq(
+        (UploadFailed, Some(("fileUpload.summary.remove", controllers.fileupload.routes.RemoveDocumentController.show("vat5l-failed-ref").url)))
+      )
+    }
+
     "keep a user-supplied file name verbatim for the view to escape" in {
       val rows = build(List(VAT2), Nil, Seq(details(VAT2, "ref", Ready, fileName = Some("<b>x</b>.pdf"))))
 

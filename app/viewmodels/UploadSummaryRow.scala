@@ -110,8 +110,12 @@ class UploadSummaryRowBuilder {
     def removeAction(record: Option[UpscanDetails]): Option[UploadSummaryAction] =
       record.map(r => UploadSummaryAction(RemoveActionKey, routes.RemoveDocumentController.show(r.reference).url, label))
 
+    def vat5LDocumentsAction: Option[UploadSummaryAction] =
+      Some(UploadSummaryAction(ChangeActionKey, routes.UploadedVat5LDocumentsController.show.url, label))
+
     val action: Option[UploadSummaryAction] = status match {
       case UploadNotStarted | UploadPartlyDone => uploadAction
+      case UploadCompleted if attachmentType == VAT5L => vat5LDocumentsAction
       case UploadCompleted if isFormRow || PrimaryIdentityTypes.contains(attachmentType) => removeAction(ready.headOption)
       case UploadCompleted if ExtraIdentityTypes.contains(attachmentType) => changeAction
       case UploadCompleted => None
