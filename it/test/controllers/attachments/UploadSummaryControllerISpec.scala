@@ -1,5 +1,5 @@
 /*
- * Copyright 2024 HM Revenue & Customs
+ * Copyright 2026 HM Revenue & Customs
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,86 +16,229 @@
 
 package controllers.attachments
 
+import com.github.tomakehurst.wiremock.client.WireMock.{get, getRequestedFor, serverError, stubFor, urlPathEqualTo, urlPathMatching, verify}
+import controllers.fileupload.routes
+import featuretoggle.FeatureSwitch.VrsNewAttachmentJourney
 import itutil.ControllerISpec
+import models.{ApplicantDetails, TransactorDetails}
 import models.api._
-import models.external.upscan.{Failed, InProgress, Ready, UpscanDetails}
+import models.external.upscan._
 import org.jsoup.Jsoup
+import play.api.http.HeaderNames
+import play.api.libs.json.Format
 import play.api.libs.ws.WSResponse
 import play.api.test.Helpers._
 
+import java.time.LocalDateTime
 import scala.jdk.CollectionConverters._
 
 class UploadSummaryControllerISpec extends ControllerISpec {
 
-  val fullAttachmentList: Attachments = Attachments(Some(Upload))
+  implicit val applicantDetailsFormat: Format[ApplicantDetails] = ApplicantDetails.apiFormat(UkCompany)
 
   val url = "/upload-summary"
-  val fullAttachmentsList: List[AttachmentType] = List(TransactorIdentityEvidence, IdentityEvidence, VAT2, VAT51, TaxRepresentativeAuthorisation, VAT5L)
+
+  override def afterEach(): Unit = {
+    super.afterEach()
+    disable(VrsNewAttachmentJourney)
+  }
+
+  def uploadDetails(fileName: String): Option[UploadDetails] =
+    Some(UploadDetails(fileName, "application/pdf", LocalDateTime.now(), "checksum", 100))
+
+  val applicantFullName = "testFirstName testLastName"
+
+  val required: List[AttachmentType] = List(IdentityEvidence, VAT2, VAT51, TaxRepresentativeAuthorisation, VAT5L)
+  val incomplete: List[AttachmentType] = List(ExtraIdentityEvidence, ExtraIdentityEvidence, VAT2, TaxRepresentativeAuthorisation, VAT5L)
   val upscanDetailsList: List[UpscanDetails] = List(
-    UpscanDetails(attachmentType = VAT51, reference = "ref1", fileStatus = InProgress),
-    UpscanDetails(attachmentType = VAT2, reference = "ref2", fileStatus = Failed),
-    UpscanDetails(attachmentType = VAT5L, reference = "ref3", fileStatus = Ready))
+    UpscanDetails(attachmentType = VAT51, reference = "vat51-ref", fileStatus = Ready, uploadDetails = uploadDetails("vat51.pdf")),
+    UpscanDetails(attachmentType = VAT2, reference = "vat2-in-progress-ref", fileStatus = InProgress, uploadDetails = uploadDetails("never-chosen.pdf")),
+    UpscanDetails(attachmentType = TaxRepresentativeAuthorisation, reference = "vat1tr-failed-ref", fileStatus = Failed,
+      failureDetails = Some(FailureDetails(FailureDetails.quarantineKey, "virus"))),
+    UpscanDetails(attachmentType = PrimaryIdentityEvidence, reference = "passport-ref", fileStatus = Ready, uploadDetails = uploadDetails("passport.pdf"))
+  )
 
   "GET /register-for-vat/upload-summary" when {
 
-    "no attachments are required" must {
-      "return OK and render empty attachments list" in new Setup {
+    "attachments are required with a mixture of upscan statuses" must {
+      "render a row per document with the right links, tags and file names, an error summary and a disabled Continue" in new Setup {
+        enable(VrsNewAttachmentJourney)
         given()
           .user.isAuthorised()
-          .attachmentsApi.getAttachments(List())
-          .upscanApi.fetchAllUpscanDetails(List())
-          .registrationApi.getRegistration(fullVatScheme)
-
+          .attachmentsApi.getAttachments(required)
+          .attachmentsApi.getIncompleteAttachments(incomplete)
+          .upscanApi.fetchAllUpscanDetails(upscanDetailsList)
+          .registrationApi.getSection[EligibilitySubmissionData](Some(testEligibilitySubmissionData))
+          .registrationApi.getSection[ApplicantDetails](Some(validFullApplicantDetails))
 
         insertCurrentProfileIntoDb(currentProfile, sessionString)
 
         val res: WSResponse = await(buildClient(url).get())
         res.status mustBe OK
 
-        val elements = Jsoup.parse(res.body).select("a[href*=register-for-vat/file-upload/]").asScala
-        elements.isEmpty mustBe true
+        val doc = Jsoup.parse(res.body)
+        val rows = doc.select("dl.govuk-summary-list > div.govuk-summary-list__row").asScala.toList.map { row =>
+          (
+            row.select("dt").text,
+            row.select("dd.govuk-summary-list__value p").asScala.toList.map(_.text),
+            row.select("strong.govuk-tag").text,
+            row.select("dd.govuk-summary-list__actions a").asScala.toList.map(a => (a.text, a.attr("href")))
+          )
+        }
+
+        rows mustBe List(
+          ("VAT2", Nil, "Not started", List(("Upload VAT2", routes.UploadAttachmentController.show("VAT2").url))),
+          ("VAT50/51", List("vat51.pdf"), "Completed", List(("Remove VAT50/51", routes.RemoveDocumentController.show("vat51-ref").url))),
+          ("VAT1TR Error: The selected file contains a virus", Nil, "Not uploaded",
+            List(("Remove VAT1TR", routes.RemoveDocumentController.show("vat1tr-failed-ref").url))),
+          ("VAT5L", Nil, "Not started", List(("Upload VAT5L", routes.UploadAttachmentController.show("VAT5L").url))),
+          (s"Proof of identity for $applicantFullName", List("passport.pdf"), "Completed", Nil),
+          (s"Identity evidence for $applicantFullName", Nil, "Not started",
+            List((s"Upload Identity evidence for $applicantFullName", routes.UploadAttachmentController.show("extraIdentityEvidence").url)))
+        )
+        doc.select(".govuk-error-summary__list a").asScala.toList.map(a => (a.text, a.attr("href"))) mustBe
+          List(("The selected file contains a virus", "#upload-row-taxRepresentativeAuthorisation-action"))
+        doc.select("form[action$=summary-continue] button").asScala.toList.map(_.hasAttr("disabled")) mustBe List(true)
       }
     }
 
-    "attachments are required and there is no upscan in progress" must {
-      "return OK and render a list of attachments with correct links" in new Setup {
+    "both identity parents are required" must {
+      "label each pair with its own person's name, the transactor's name coming from the transactor details" in new Setup {
+        val transactorFullName = "Tara Transactor"
+        enable(VrsNewAttachmentJourney)
         given()
           .user.isAuthorised()
-          .attachmentsApi.getAttachments(fullAttachmentsList)
-          .upscanApi.fetchAllUpscanDetails(List[UpscanDetails]())
-          .registrationApi.getRegistration(fullVatScheme)
+          .attachmentsApi.getAttachments(List(IdentityEvidence, TransactorIdentityEvidence))
+          .attachmentsApi.getIncompleteAttachments(List(
+            ExtraIdentityEvidence, ExtraIdentityEvidence,
+            PrimaryTransactorIdentityEvidence, ExtraTransactorIdentityEvidence, ExtraTransactorIdentityEvidence
+          ))
+          .upscanApi.fetchAllUpscanDetails(List(
+            UpscanDetails(attachmentType = PrimaryIdentityEvidence, reference = "applicant-passport-ref", fileStatus = Ready, uploadDetails = uploadDetails("applicant-passport.pdf"))
+          ))
+          .registrationApi.getSection[EligibilitySubmissionData](Some(testEligibilitySubmissionData))
+          .registrationApi.getSection[ApplicantDetails](Some(validFullApplicantDetails))
+          .registrationApi.getSection[TransactorDetails](Some(validTransactorDetails.copy(
+            personalDetails = validTransactorDetails.personalDetails.map(_.copy(firstName = "Tara", lastName = "Transactor"))
+          )))
 
+        insertCurrentProfileIntoDb(currentProfile, sessionString)
 
         val res: WSResponse = await(buildClient(url).get())
         res.status mustBe OK
 
-        val elements = Jsoup.parse(res.body).select("a[href*=register-for-vat/file-upload/upload-document]").asScala
-        elements.map(_.childNode(0).toString.replaceAll(" ", "")).toList mustBe fullAttachmentsList.map(_.toString)
+        val doc = Jsoup.parse(res.body)
+        val rows = doc.select("dl.govuk-summary-list > div.govuk-summary-list__row").asScala.toList.map { row =>
+          (
+            row.select("dt").text,
+            row.select("dd.govuk-summary-list__value p").asScala.toList.map(_.text),
+            row.select("dd.govuk-summary-list__actions a").asScala.toList.map(a => (a.text, a.attr("href")))
+          )
+        }
+
+        rows mustBe List(
+          (s"Proof of identity for $applicantFullName", List("applicant-passport.pdf"), Nil),
+          (s"Identity evidence for $applicantFullName", Nil,
+            List((s"Upload Identity evidence for $applicantFullName", routes.UploadAttachmentController.show("extraIdentityEvidence").url))),
+          (s"Proof of identity for $transactorFullName", Nil,
+            List((s"Upload Proof of identity for $transactorFullName", routes.UploadAttachmentController.show("primaryTransactorIdentityEvidence").url))),
+          (s"Identity evidence for $transactorFullName", Nil,
+            List((s"Upload Identity evidence for $transactorFullName", routes.UploadAttachmentController.show("extraTransactorIdentityEvidence").url)))
+        )
       }
     }
 
-    "attachments are required and there is a mixture of upscan statuses" must {
-      "return OK and render attachments list with edit links" in new Setup {
+    "everything is complete" must {
+      "render an enabled Continue posting to the continue endpoint and no save button" in new Setup {
+        enable(VrsNewAttachmentJourney)
         given()
           .user.isAuthorised()
-          .attachmentsApi.getAttachments(fullAttachmentsList)
-          .upscanApi.fetchAllUpscanDetails(upscanDetailsList)
-          .registrationApi.getRegistration(fullVatScheme)
+          .attachmentsApi.getAttachments(List(VAT2))
+          .attachmentsApi.getIncompleteAttachments(Nil)
+          .upscanApi.fetchAllUpscanDetails(List(UpscanDetails(VAT2, "vat2-ref", None, Ready, uploadDetails("vat2.pdf"))))
+
+        insertCurrentProfileIntoDb(currentProfile, sessionString)
 
         val res: WSResponse = await(buildClient(url).get())
         res.status mustBe OK
 
-        val editLinkFailed = Jsoup.parse(res.body).select("a[href*=register-for-vat/attachment-error]").asScala
-        val editLinkSuccess = Jsoup.parse(res.body).select("a[href*=register-for-vat/attachment-details]").asScala
-        val allLinks = Jsoup.parse(res.body).select("a[href*=register-for-vat/file-upload/upload-document]").asScala
-
-        editLinkFailed.map(_.childNode(0).toString).toList mustBe List("Edit")
-        editLinkSuccess.map(_.childNode(0).toString).toList mustBe List("Edit")
-
-        allLinks.map(_.childNode(0).toString.replaceAll(" ", "")).toList mustBe Seq(TransactorIdentityEvidence, IdentityEvidence, VAT51, TaxRepresentativeAuthorisation).map(_.toString)
+        val doc = Jsoup.parse(res.body)
+        doc.select("form").asScala.toList.map(_.attr("action")).filter(_.endsWith("summary-continue")) mustBe
+          List(routes.DocumentUploadSummaryController.continue.url)
+        doc.select("form[action$=summary-continue] button").asScala.toList.map(_.hasAttr("disabled")) mustBe List(false)
+        doc.select("#save-and-continue").size mustBe 0
       }
     }
 
+    "an identity document is required but the applicant has no personal details" must {
+      "redirect to the task list" in new Setup {
+        enable(VrsNewAttachmentJourney)
+        given()
+          .user.isAuthorised()
+          .attachmentsApi.getAttachments(List(IdentityEvidence))
+          .attachmentsApi.getIncompleteAttachments(List(PrimaryIdentityEvidence, ExtraIdentityEvidence, ExtraIdentityEvidence))
+          .upscanApi.fetchAllUpscanDetails(Nil)
+          .registrationApi.getSection[EligibilitySubmissionData](Some(testEligibilitySubmissionData))
+          .registrationApi.getSection[ApplicantDetails](None)
+
+        insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+        val res: WSResponse = await(buildClient(url).get())
+        res.status mustBe SEE_OTHER
+        res.header(HeaderNames.LOCATION) mustBe Some(controllers.routes.TaskListController.show.url)
+      }
+    }
+
+    "the uploads cannot be loaded" must {
+      "return an error instead of an empty list" in new Setup {
+        enable(VrsNewAttachmentJourney)
+        given()
+          .user.isAuthorised()
+          .attachmentsApi.getAttachments(List(VAT2))
+          .attachmentsApi.getIncompleteAttachments(List(VAT2))
+          .registrationApi.getSection[EligibilitySubmissionData](Some(testEligibilitySubmissionData))
+        stubFor(get(urlPathEqualTo("/vatreg/1/upscan-file-details")).willReturn(serverError()))
+
+        insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+        await(buildClient(url).get()).status mustBe INTERNAL_SERVER_ERROR
+      }
+    }
+
+    "no documents are required" must {
+      "render the page with no rows and an enabled Continue" in new Setup {
+        enable(VrsNewAttachmentJourney)
+        given()
+          .user.isAuthorised()
+          .attachmentsApi.getAttachments(Nil)
+          .attachmentsApi.getIncompleteAttachments(Nil)
+          .upscanApi.fetchAllUpscanDetails(Nil)
+          .registrationApi.getSection[EligibilitySubmissionData](Some(testEligibilitySubmissionData))
+
+        insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+        val res: WSResponse = await(buildClient(url).get())
+        val doc = Jsoup.parse(res.body)
+
+        res.status mustBe OK
+        doc.select("dl.govuk-summary-list > div.govuk-summary-list__row").size mustBe 0
+        doc.select("form[action$=summary-continue] button").asScala.toList.map(_.hasAttr("disabled")) mustBe List(false)
+      }
+    }
+    "VrsNewAttachmentJourney is disabled (production value)" must {
+      "redirect to the task list without loading attachments or uploads" in new Setup {
+        given()
+          .user.isAuthorised()
+          .registrationApi.getSection[EligibilitySubmissionData](Some(testEligibilitySubmissionData))
+
+        insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+        val res: WSResponse = await(buildClient(url).get())
+
+        res.status mustBe SEE_OTHER
+        res.header(HeaderNames.LOCATION) mustBe Some(controllers.routes.TaskListController.show.url)
+        verify(0, getRequestedFor(urlPathMatching("/vatreg/1/(attachments|incomplete-attachments|upscan-file-details).*")))
+      }
+    }
   }
-
 }

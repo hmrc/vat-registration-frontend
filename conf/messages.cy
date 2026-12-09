@@ -1619,6 +1619,17 @@ attachments.uploadingDocument.heading.supportingDocuments    = Wrthi’n uwchlwy
 attachments.uploadingDocument.heading.VAT1614A               = Wrthi’n uwchlwytho’r VAT1614A
 attachments.uploadingDocument.heading.VAT1614H               = Wrthi’n uwchlwytho’r VAT1614H
 
+# UPLOAD DOCUMENTS SUMMARY
+fileUpload.summary.heading                                      = Uwchlwytho’ch dogfennau
+fileUpload.summary.para                                         = Dyma’r dogfennau y mae angen i chi eu huwchlwytho ar gyfer eich cofrestriad TAW.
+fileUpload.summary.inset                                        = Unwaith i chi ddechrau uwchlwytho’ch dogfennau, bydd gennych hyd at 6 diwrnod i gyflwyno’ch cais. Bydd angen i chi uwchlwytho’ch dogfennau eto os byddwch yn methu’r dyddiad cau hwn.
+fileUpload.summary.proofOfIdentity                              = Prawf o bwy yw {0}
+fileUpload.summary.identityEvidence                             = Tystiolaeth i brofi pwy yw {0}
+fileUpload.summary.upload                                       = Uwchlwytho
+fileUpload.summary.remove                                       = Tynnu
+fileUpload.summary.error.notUploaded                            = Nid yw’r ffeil dan sylw wedi’i huwchlwytho llawn
+fileUpload.summary.error.virus                                  = Mae feirws yn y ffeil dan sylw
+
 # COVER LETTER PREVIEW MESSAGES
 pages.coverLetterPreview.heading                         = Llythyr Eglurhaol
 pages.coverLetterPreview.p1                              = Nawr, mae angen i chi argraffu neu lawrlwytho’r llythyr eglurhaol ar gyfer cofrestriad TAW, fel y gallwch ei bostio gyda’ch dogfennau.

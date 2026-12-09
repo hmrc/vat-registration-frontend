@@ -18,7 +18,9 @@ package controllers.fileupload
 
 import config.{BaseControllerComponents, FrontendAppConfig}
 import controllers.BaseController
-import controllers.fileupload.DocumentUploadSummaryController.maxSupportingLandAndPropertyDocs
+import controllers.fileupload.DocumentUploadSummaryController.{maxSupportingLandAndPropertyDocs, optionToTaxAttachmentTypes}
+import featuretoggle.FeatureSwitch.VrsNewAttachmentJourney
+import featuretoggle.FeatureToggleSupport
 import forms.DocumentUploadSummaryForm
 import models.api._
 import models.external.upscan.{Ready, UpscanDetails}
@@ -41,7 +43,7 @@ class DocumentUploadSummaryController @Inject()(view: DocumentUploadSummary,
                                                )(implicit appConfig: FrontendAppConfig,
                                                  val executionContext: ExecutionContext,
                                                  baseControllerComponents: BaseControllerComponents)
-  extends BaseController with SessionProfile {
+  extends BaseController with SessionProfile with FeatureToggleSupport {
 
   val show: Action[AnyContent] = isAuthenticatedWithProfile { implicit request =>
     implicit profile =>
@@ -59,6 +61,8 @@ class DocumentUploadSummaryController @Inject()(view: DocumentUploadSummary,
           uploadedAttachments.count(_.equals(LandPropertyOtherDocs)) < maxSupportingLandAndPropertyDocs
       } yield {
         uploadSummaryRows match {
+          case _ if isEnabled(VrsNewAttachmentJourney) && !upscanResponse.exists(isReadyOptionToTaxRecord) =>
+            Redirect(routes.UploadSummaryController.show)
           case Nil =>
             Redirect(routes.UploadDocumentController.show)
           case _ =>
@@ -120,6 +124,9 @@ class DocumentUploadSummaryController @Inject()(view: DocumentUploadSummary,
     case _ => false
   }
 
+  private def isReadyOptionToTaxRecord(details: UpscanDetails): Boolean =
+    details.fileStatus == Ready && optionToTaxAttachmentTypes.contains(details.attachmentType)
+
   private def scanDetailsAsSummaryRows(upscanResponse: Seq[UpscanDetails]): Seq[DocumentUploadSummaryRow] = {
     upscanResponse.filter(_.fileStatus == Ready).map(details => {
       val fileName = details.uploadDetails.map(_.fileName).getOrElse(
@@ -132,4 +139,6 @@ class DocumentUploadSummaryController @Inject()(view: DocumentUploadSummary,
 
 object DocumentUploadSummaryController {
   val maxSupportingLandAndPropertyDocs = 20
+
+  val optionToTaxAttachmentTypes: Set[AttachmentType] = Set(Attachment1614a, Attachment1614h, LandPropertyOtherDocs)
 }

@@ -448,6 +448,7 @@ GET         /post-documents-error                                     controller
 
 ## Upload Summary Page
 GET         /upload-summary                                           controllers.fileupload.UploadSummaryController.show
+GET         /upload-summary/upload/:attachmentType                    controllers.fileupload.UploadAttachmentController.show(attachmentType: String)
 
 ## View Attachment Page
 GET        /attachment-details                                        controllers.fileupload.ViewAttachmentController.show
