@@ -18,6 +18,8 @@ package controllers.fileupload
 
 import config.{BaseControllerComponents, FrontendAppConfig}
 import controllers.BaseController
+import featuretoggle.FeatureSwitch.VrsNewAttachmentJourney
+import featuretoggle.FeatureToggleSupport
 import models.external.upscan.{Failed, FailureDetails, InProgress, Ready}
 import play.api.libs.json.Json
 import play.api.mvc.{Action, AnyContent}
@@ -37,7 +39,7 @@ class UploadingDocumentController @Inject()(uploadingDocument: UploadingDocument
                                            )(implicit appConfig: FrontendAppConfig,
                                              val executionContext: ExecutionContext,
                                              baseControllerComponents: BaseControllerComponents)
-  extends BaseController {
+  extends BaseController with FeatureToggleSupport {
 
   def show: Action[AnyContent] = isAuthenticatedWithProfile { implicit request =>
     implicit profile =>
@@ -62,7 +64,13 @@ class UploadingDocumentController @Inject()(uploadingDocument: UploadingDocument
       upscanService.fetchUpscanFileDetails(profile.registrationId, reference).map { details =>
         details.fileStatus match {
           case InProgress => Redirect(routes.UploadingDocumentController.show)
+          case Ready if isEnabled(VrsNewAttachmentJourney) &&
+            !DocumentUploadSummaryController.optionToTaxAttachmentTypes.contains(details.attachmentType) =>
+            Redirect(routes.UploadSummaryController.show)
           case Ready => Redirect(routes.DocumentUploadSummaryController.show)
+          case Failed if isEnabled(VrsNewAttachmentJourney) &&
+            !DocumentUploadSummaryController.optionToTaxAttachmentTypes.contains(details.attachmentType) =>
+            Redirect(routes.UploadSummaryController.show)
           case Failed =>
             if (details.failureDetails.exists(_.failureReason.equals(FailureDetails.rejectedKey))) {
               Redirect(routes.DocumentUploadTypeErrorController.show)

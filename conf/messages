@@ -1653,7 +1653,14 @@ attachments.uploadingDocument.heading.VAT1614H               = Uploading the VAT
 
 # UPLOAD DOCUMENTS SUMMARY
 fileUpload.summary.heading                                      = Upload your documents
-fileUpload.summary.para                                         = These are the documents you need to complete your VAT registration. You have 7 days to upload them.
+fileUpload.summary.para                                         = These are the documents you need to upload for your VAT registration.
+fileUpload.summary.inset                                        = Once you have started uploading your documents you have 6 days to submit your application, or you will need to upload your documents again.
+fileUpload.summary.proofOfIdentity                              = Proof of identity for {0}
+fileUpload.summary.identityEvidence                             = Identity evidence for {0}
+fileUpload.summary.upload                                       = Upload
+fileUpload.summary.remove                                       = Remove
+fileUpload.summary.error.notUploaded                            = The selected file has not fully uploaded
+fileUpload.summary.error.virus                                  = The selected file contains a virus
 fileUpload.summary.TransactorIdentityEvidence                   = Transactor Identity Evidence
 fileUpload.summary.IdentityEvidence                             = Identity Evidence
 fileUpload.summary.VAT2                                         = VAT2

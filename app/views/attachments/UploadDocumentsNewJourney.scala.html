@@ -15,34 +15,122 @@
  *@
 
 @import config.FrontendAppConfig
-@import models.api.AttachmentMethod
-@import viewmodels.tasklist.TaskListSectionRow
+@import uk.gov.hmrc.govukfrontend.views.viewmodels.errormessage.ErrorMessage
+@import viewmodels._
 
 @this(
-    appConfig: FrontendAppConfig,
     layout: layouts.layout,
-    errorSummary: components.errorSummary,
     h1: components.h1,
     p: components.p,
-    form: FormWithCSRF,
-    yesNoRadio: components.yesNoRadio,
-    button: components.button,
+    formWithCSRF: FormWithCSRF,
+    govukErrorSummary: GovukErrorSummary,
+    govukErrorMessage: GovukErrorMessage,
     govukInsetText: GovukInsetText,
-    warningText: components.warningText,
-    h2: components.h2,
-    taskListRow: components.TaskListRow
+    govukTag: GovukTag,
+    govukButton: GovukButton,
+    saveProgressButton: components.saveProgressButton
 )
 
-@(rows: TaskListSectionRow*)(implicit request: Request[_], messages: Messages, appConfig: FrontendAppConfig)
+@(rows: Seq[UploadSummaryRow])(implicit request: Request[_], messages: Messages, appConfig: FrontendAppConfig)
 
-@layout(pageTitle = Some(titleNoForm(messages("fileUpload.summary.heading")))) {
+@failedRows = @{ rows.filter(_.errorKey.isDefined) }
 
-    @h1("fileUpload.summary.heading")
+@allComplete = @{ rows.forall(_.status == UploadCompleted) }
 
-    @p{ @messages("fileUpload.summary.para") }
-    <ul class="app-task-list__items">
-        @for(row <- rows) {
-            @taskListRow(messages(row.messageKey), row.url, row.tagId, row.status, row.canEdit)
-        }
-    </ul>
+@pageHeading = @{ messages("fileUpload.summary.heading") }
+
+@pageTitle = @{
+    if (failedRows.isEmpty) pageHeading else s"${messages("error.browser.title.prefix")} $pageHeading"
+}
+
+@tagText(status: UploadSummaryStatus) = @{
+    status match {
+        case UploadCompleted => messages("tasklist.complete")
+        case UploadNotStarted => messages("tasklist.notStarted")
+        case UploadPartlyDone => messages("tasklist.inProgress")
+        case UploadFailed => messages("vRSNewAttachmentsJourney.removeDocument.status.notUploaded")
+    }
+}
+
+@tagClass(status: UploadSummaryStatus) = @{
+    status match {
+        case UploadCompleted => "govuk-tag--blue"
+        case UploadNotStarted => "govuk-tag--grey"
+        case UploadPartlyDone => "govuk-tag--yellow"
+        case UploadFailed => "govuk-tag--red"
+    }
+}
+
+@layout(pageTitle = Some(titleNoForm(pageTitle)), fullWidth = true) {
+    <div class="govuk-grid-row">
+        <div class="govuk-grid-column-three-quarters">
+
+            @if(failedRows.nonEmpty) {
+                @govukErrorSummary(ErrorSummary(
+                    title = Text(messages("app.common.errorSummaryLabel")),
+                    errorList = failedRows.flatMap { row =>
+                        row.errorKey.map { errorKey =>
+                            ErrorLink(href = Some(row.action.fold(s"#${row.id}")(_ => s"#${row.id}-action")), content = Text(messages(errorKey)))
+                        }
+                    }
+                ))
+            }
+
+            @h1("fileUpload.summary.heading")
+
+            @p{ @messages("fileUpload.summary.para") }
+
+            @govukInsetText(InsetText(content = Text(messages("fileUpload.summary.inset"))))
+
+            <dl class="govuk-summary-list govuk-summary-list--long-key">
+                @for(row <- rows) {
+                    <div class="govuk-summary-list__row" id="@row.id">
+                        <dt class="govuk-summary-list__key">
+                            @row.errorKey match {
+                                case Some(errorKey) => {
+                                    <div class="govuk-form-group govuk-form-group--error govuk-!-margin-bottom-0">
+                                        @row.label
+                                        @govukErrorMessage(ErrorMessage.errorMessageWithDefaultStringsTranslated(
+                                            id = Some(s"${row.id}-error"),
+                                            content = Text(messages(errorKey))
+                                        ))
+                                    </div>
+                                }
+                                case None => {
+                                    @row.label
+                                }
+                            }
+                        </dt>
+                        <dd class="govuk-summary-list__value">
+                            @for(fileName <- row.fileNames) {
+                                <p class="govuk-body">@fileName</p>
+                            }
+                        </dd>
+                        <dd class="govuk-summary-list__value">
+                            @govukTag(Tag(content = Text(tagText(row.status)), classes = tagClass(row.status)))
+                        </dd>
+                        <dd class="govuk-summary-list__actions">
+                            @row.action.map { action =>
+                                <a class="govuk-link" id="@{row.id}-action" href="@action.url">@messages(action.messageKey)<span class="govuk-visually-hidden"> @action.hiddenText</span></a>
+                            }
+                        </dd>
+                    </div>
+                }
+            </dl>
+
+            @formWithCSRF(action = controllers.fileupload.routes.DocumentUploadSummaryController.continue) {
+                <div class="govuk-button-group">
+                    @govukButton(Button(
+                        content = Text(messages("app.common.continueNoSave")),
+                        preventDoubleClick = Some(true),
+                        disabled = !allComplete,
+                        attributes = Map("id" -> "continue")
+                    ))
+                    @if(!allComplete) {
+                        @saveProgressButton(controllers.routes.SaveAndRetrieveController.save.url)
+                    }
+                </div>
+            }
+        </div>
+    </div>
 }
