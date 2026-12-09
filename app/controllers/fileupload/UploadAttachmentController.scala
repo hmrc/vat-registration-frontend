@@ -79,6 +79,7 @@ class UploadAttachmentController @Inject()(viewNewAttachmentJourney: UploadDocum
         if (isEnabled(VrsNewAttachmentJourney) && CheckYourAnswersReturn.isMarked(request, profile.registrationId)) {
           attachmentsService.getIncompleteAttachments(profile.registrationId).map { incomplete =>
             if (incomplete.isEmpty) {
+              logger.info(s"[UploadAttachmentController][continue] Returning to check your answers. regId ${profile.registrationId}")
               Redirect(controllers.routes.SummaryController.show).removingFromSession(CheckYourAnswersReturn.sessionKey)
             } else {
               Redirect(routes.UploadSummaryController.show)

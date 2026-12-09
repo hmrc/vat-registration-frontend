@@ -52,6 +52,7 @@ class UploadingDocumentController @Inject()(uploadingDocument: UploadingDocument
   def poll(reference: String): Action[AnyContent] = isAuthenticatedWithProfile { implicit request =>
     implicit profile =>
       upscanService.fetchUpscanFileDetails(profile.registrationId, reference).map { details =>
+        UploadOutcomeLog.message("UploadingDocumentController][poll", profile.registrationId, details).foreach(logger.info(_))
         Ok(
           Json.obj("status" -> Json.toJson(details.fileStatus)) ++
             details.failureDetails.fold(Json.obj())(failure => Json.obj("reason" -> failure.failureReason))
@@ -62,6 +63,7 @@ class UploadingDocumentController @Inject()(uploadingDocument: UploadingDocument
   def submit(reference: String): Action[AnyContent] = isAuthenticatedWithProfile { implicit request =>
     implicit profile =>
       upscanService.fetchUpscanFileDetails(profile.registrationId, reference).map { details =>
+        UploadOutcomeLog.message("UploadingDocumentController][submit", profile.registrationId, details).foreach(logger.info(_))
         details.fileStatus match {
           case InProgress => Redirect(routes.UploadingDocumentController.show)
           case Ready if isEnabled(VrsNewAttachmentJourney) &&

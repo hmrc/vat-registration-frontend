@@ -64,7 +64,10 @@ class DocumentUploadSummaryController @Inject()(view: DocumentUploadSummary,
           case _ if isEnabled(VrsNewAttachmentJourney) && !upscanResponse.exists(isReadyOptionToTaxRecord) =>
             request.session.get(FailedUploadRedirect.referenceSessionKey)
               .flatMap(nextIdentityEvidenceUpload(_, upscanResponse, incompleteAttachments))
-              .fold(Redirect(routes.UploadSummaryController.show))(token => Redirect(routes.UploadAttachmentController.show(token)))
+              .fold(Redirect(routes.UploadSummaryController.show)) { token =>
+                logger.info(s"[DocumentUploadSummaryController][show] First identity evidence file uploaded; staying for the second. regId ${profile.registrationId} attachmentType $token")
+                Redirect(routes.UploadAttachmentController.show(token))
+              }
           case Nil =>
             Redirect(routes.UploadDocumentController.show)
           case _ =>
@@ -88,6 +91,7 @@ class DocumentUploadSummaryController @Inject()(view: DocumentUploadSummary,
         } else if (canSupply1614Form(uploadedAttachments) && !areSupportingDocumentsComplete(attachmentDetails, uploadedAttachments)) {
           Redirect(routes.SupplySupportingDocumentsController.show)
         } else if (isEnabled(VrsNewAttachmentJourney) && CheckYourAnswersReturn.isMarked(request, profile.registrationId)) {
+          logger.info(s"[DocumentUploadSummaryController][continue] Returning to check your answers. regId ${profile.registrationId}")
           Redirect(controllers.routes.SummaryController.show).removingFromSession(CheckYourAnswersReturn.sessionKey)
         } else {
           Redirect(controllers.routes.TaskListController.show.url)

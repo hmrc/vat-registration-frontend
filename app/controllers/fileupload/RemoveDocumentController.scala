@@ -66,6 +66,7 @@ class RemoveDocumentController @Inject()(view: RemoveDocument,
         withRemovableForm(reference, oldJourneyController.submit(reference)) { upscanDetails =>
           choiceForm.bindFromRequest().value match {
             case Some(`removeChoice`) =>
+              logger.info(s"[RemoveDocumentController][submit] Removing document. regId ${profile.registrationId} attachmentType ${upscanDetails.attachmentType}")
               upscanService.deleteUpscanDetails(profile.registrationId, reference).map(_ => returnTo(upscanDetails))
             case _ =>
               Future.successful(returnTo(upscanDetails))
