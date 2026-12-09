@@ -82,7 +82,7 @@
 
             @govukInsetText(InsetText(content = Text(messages("fileUpload.summary.inset"))))
 
-            <dl class="govuk-summary-list govuk-summary-list--long-key">
+            <dl class="govuk-summary-list app-upload-summary">
                 @for(row <- rows) {
                     <div class="govuk-summary-list__row" id="@row.id">
                         <dt class="govuk-summary-list__key">
@@ -101,12 +101,12 @@
                                 }
                             }
                         </dt>
-                        <dd class="govuk-summary-list__value">
+                        <dd class="govuk-summary-list__value app-upload-summary__files">
                             @for(fileName <- row.fileNames) {
                                 <p class="govuk-body">@fileName</p>
                             }
                         </dd>
-                        <dd class="govuk-summary-list__value">
+                        <dd class="govuk-summary-list__value app-upload-summary__status">
                             @govukTag(Tag(content = Text(tagText(row.status)), classes = tagClass(row.status)))
                         </dd>
                         <dd class="govuk-summary-list__actions">

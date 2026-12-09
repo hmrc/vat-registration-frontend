@@ -60,7 +60,7 @@ class AdditionalDocumentsSummaryBuilder @Inject()(govukSummaryList: GovukSummary
 
   private def documentRow(row: UploadSummaryRow)(implicit messages: Messages): SummaryListRow =
     SummaryListRow(
-      key = Key(Text(row.label), "govuk-!-width-one-half"),
+      key = Key(Text(row.label), DocumentKeyClasses),
       value = Value(HtmlContent(row.fileNames.map(fileName => fileNameMarkup(HtmlFormat.escape(fileName).body)).mkString)),
       actions = Some(Actions(items = Seq(
         ActionItem(
@@ -78,6 +78,7 @@ object AdditionalDocumentsSummaryBuilder {
   val MethodPostKey = "cya.additionalDocuments.method.post"
   val UploadedDocumentsKey = "cya.additionalDocuments.uploadedDocuments"
   val FragmentPrefix = "#"
+  val DocumentKeyClasses = "govuk-!-width-one-third"
   val QueryPrefix = "?"
 
   private def fileNameMarkup(escapedName: String): String = s"""<p class="govuk-body">$escapedName</p>"""
