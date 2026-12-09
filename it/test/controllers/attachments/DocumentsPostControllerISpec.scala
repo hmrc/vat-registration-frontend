@@ -18,8 +18,13 @@ package controllers.attachments
 
 import itutil.ControllerISpec
 import models.api._
+import models.{ApplicantDetails, TransactorDetails}
+import org.jsoup.Jsoup
+import play.api.libs.json.Format
 import play.api.http.HeaderNames
 import play.api.test.Helpers._
+
+import scala.jdk.CollectionConverters._
 
 class DocumentsPostControllerISpec extends ControllerISpec {
 
@@ -46,6 +51,95 @@ class DocumentsPostControllerISpec extends ControllerISpec {
 
   val testEmptyAttachments: List[AttachmentType] =
     List.empty
+
+  implicit val applicantDetailsFormat: Format[ApplicantDetails] = ApplicantDetails.apiFormat(UkCompany)
+
+  val applicantFullName = "Joanne Bloggs"
+  val transactorFullName = "Sam Taylor"
+
+  val applicantNeedingIdentity: ApplicantDetails =
+    validFullApplicantDetails.copy(personalDetails = Some(testPersonalDetails.copy(firstName = "Joanne", lastName = "Bloggs")))
+
+  val transactorNeedingIdentity: TransactorDetails =
+    validTransactorDetails.copy(personalDetails = Some(testPersonalDetails.copy(firstName = "Sam", lastName = "Taylor")))
+
+  def identityLines(body: String): List[String] =
+    Jsoup.parse(body).select("main ul.govuk-list--bullet").asScala.toList
+      .take(1).flatMap(_.select("li").eachText().asScala.toList)
+      .filter(_.toLowerCase.contains("identity"))
+
+  Seq(
+    (vat2Url, VAT2, List("Your proof of identity", "Your identity evidence")),
+    (vat5LUrl, VAT5L, List("a copy of your proof of identity", "copies of your identity evidence"))
+  ).foreach { case (url, form, unnamedLines) =>
+    s"GET $url" must {
+      "name the applicant and the transactor when both need to send identity documents" in {
+        given()
+          .user.isAuthorised()
+          .attachmentsApi.getAttachments(List(form, TransactorIdentityEvidence, IdentityEvidence))
+          .registrationApi.getSection[ApplicantDetails](Some(applicantNeedingIdentity))
+          .registrationApi.getSection[EligibilitySubmissionData](Some(testEligibilitySubmissionData))
+          .registrationApi.getSection[TransactorDetails](Some(transactorNeedingIdentity))
+
+        val res = buildClient(url).get()
+
+        whenReady(res) { result =>
+          result.status mustBe OK
+          identityLines(result.body) mustBe List(
+            s"$applicantFullName’s proof of identity",
+            s"$applicantFullName’s identity evidence",
+            s"$transactorFullName’s proof of identity",
+            s"$transactorFullName’s identity evidence"
+          )
+        }
+      }
+
+      "name only the transactor when only they need to send identity documents" in {
+        given()
+          .user.isAuthorised()
+          .attachmentsApi.getAttachments(List(form, TransactorIdentityEvidence))
+          .registrationApi.getSection[ApplicantDetails](Some(applicantNeedingIdentity))
+          .registrationApi.getSection[EligibilitySubmissionData](Some(testEligibilitySubmissionData))
+          .registrationApi.getSection[TransactorDetails](Some(transactorNeedingIdentity))
+
+        val res = buildClient(url).get()
+
+        whenReady(res) { result =>
+          result.status mustBe OK
+          identityLines(result.body) mustBe List(s"$transactorFullName’s proof of identity", s"$transactorFullName’s identity evidence")
+        }
+      }
+
+      "name only the applicant when only they need to send identity documents" in {
+        given()
+          .user.isAuthorised()
+          .attachmentsApi.getAttachments(List(form, IdentityEvidence))
+          .registrationApi.getSection[ApplicantDetails](Some(applicantNeedingIdentity))
+          .registrationApi.getSection[EligibilitySubmissionData](Some(testEligibilitySubmissionData))
+          .registrationApi.getSection[TransactorDetails](Some(transactorNeedingIdentity))
+
+        val res = buildClient(url).get()
+
+        whenReady(res) { result =>
+          result.status mustBe OK
+          identityLines(result.body) mustBe List(s"$applicantFullName’s proof of identity", s"$applicantFullName’s identity evidence")
+        }
+      }
+
+      "keep the unnamed lines when nobody needs to send identity documents" in {
+        given()
+          .user.isAuthorised()
+          .attachmentsApi.getAttachments(List(form))
+
+        val res = buildClient(url).get()
+
+        whenReady(res) { result =>
+          result.status mustBe OK
+          identityLines(result.body) mustBe unnamedLines
+        }
+      }
+    }
+  }
 
   s"GET $showUrl" must {
 
@@ -92,12 +186,15 @@ class DocumentsPostControllerISpec extends ControllerISpec {
       given()
         .user.isAuthorised()
         .attachmentsApi.getAttachments(testOtherAttachments)
+        .registrationApi.getSection[ApplicantDetails](Some(applicantNeedingIdentity))
+        .registrationApi.getSection[EligibilitySubmissionData](Some(testEligibilitySubmissionData))
 
       val res = buildClient(showUrl).get()
 
       whenReady(res) { result =>
         result.status mustBe OK
         result.body must include("Posting your documents and forms")
+        identityLines(result.body) mustBe List(s"$applicantFullName’s proof of identity", s"$applicantFullName’s identity evidence")
       }
     }
 

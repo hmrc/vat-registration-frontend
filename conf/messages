@@ -1582,6 +1582,8 @@ attachments.documentsPost.forms.bullet4.vat1tr.link      = <a href="{0}" target=
 attachments.documentsPost.forms.bullet4.vat1tr.text      =  - a non-established taxable person (NETP) looking to appoint a tax representative
 attachments.documentsPost.forms.bullet5.proof            = Your proof of identity
 attachments.documentsPost.forms.bullet6.evidence         = Your identity evidence
+attachments.documentsPost.forms.bullet5.proof.named      = {0}’s proof of identity
+attachments.documentsPost.forms.bullet6.evidence.named   = {0}’s identity evidence
 
 attachments.documentsPost.identity.head            = What identity documents can I provide?
 attachments.documentsPost.identity.title1          = Proof of identity

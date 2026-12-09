@@ -22,12 +22,14 @@ import org.jsoup.nodes.Document
 import views.VatRegViewSpec
 import views.html.attachments.Vat5LDocumentsPost
 
+import scala.jdk.CollectionConverters._
+
 class Vat5LDocumentsPostViewSpec extends VatRegViewSpec {
 
   val view: Vat5LDocumentsPost =
     app.injector.instanceOf[Vat5LDocumentsPost]
 
-  val doc: Document = Jsoup.parse(view().body)
+  val doc: Document = Jsoup.parse(view(Nil).body)
 
   object ExpectedContent {
     val title = "Posting your document"
@@ -124,6 +126,37 @@ class Vat5LDocumentsPostViewSpec extends VatRegViewSpec {
 
     "display the Continue button" in {
       doc.select(".govuk-button").text() mustBe "Continue"
+    }
+  }
+
+  "Vat5LDocumentsPost view for people who need to send identity documents" should {
+    val namedDoc: Document = Jsoup.parse(view(List("Joanne Bloggs", "Sam <b>Taylor</b>")).body)
+    val firstListItems: List[String] = namedDoc.select("main ul.govuk-list--bullet").asScala.toList
+      .take(1).flatMap(_.select("li").eachText().asScala.toList)
+
+    "name each person on their own proof of identity and identity evidence lines, in order" in {
+      firstListItems.filter(_.contains("identity")) mustBe List(
+        "Joanne Bloggs’s proof of identity",
+        "Joanne Bloggs’s identity evidence",
+        "Sam <b>Taylor</b>’s proof of identity",
+        "Sam <b>Taylor</b>’s identity evidence"
+      )
+    }
+
+    "escape the names" in {
+      namedDoc.select("main ul.govuk-list--bullet b").size mustBe 0
+    }
+
+    "not show the unnamed identity lines" in {
+      firstListItems.filter(_.toLowerCase.contains("your")) mustBe Nil
+    }
+  }
+
+  "Vat5LDocumentsPost view when no names are given" should {
+    "show the unnamed identity lines" in {
+      val unnamedItems: List[String] = Jsoup.parse(view(Nil).body).select("main ul.govuk-list--bullet").asScala.toList
+        .take(1).flatMap(_.select("li").eachText().asScala.toList)
+      unnamedItems.filter(_.toLowerCase.contains("your")) mustBe List("a copy of your proof of identity", "copies of your identity evidence")
     }
   }
 }

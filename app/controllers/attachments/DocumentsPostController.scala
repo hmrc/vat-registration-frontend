@@ -20,16 +20,17 @@ import config.{AuthClientConnector, BaseControllerComponents, FrontendAppConfig}
 import controllers.BaseController
 import models.api._
 import play.api.mvc.{Action, AnyContent}
-import services.{AttachmentsService, SessionProfile, SessionService}
+import services.{AttachmentsService, IdentityDocumentNamesService, SessionProfile, SessionService}
 import views.html.attachments.DocumentsPost
 
 import javax.inject.{Inject, Singleton}
-import scala.concurrent.ExecutionContext
+import scala.concurrent.{ExecutionContext, Future}
 
 @Singleton
 class DocumentsPostController @Inject()(val authConnector: AuthClientConnector,
                                         val sessionService: SessionService,
                                         attachmentsService: AttachmentsService,
+                                        identityDocumentNamesService: IdentityDocumentNamesService,
                                         documentsPostPage: DocumentsPost)
                                        (implicit appConfig: FrontendAppConfig,
                                         val executionContext: ExecutionContext,
@@ -41,15 +42,15 @@ class DocumentsPostController @Inject()(val authConnector: AuthClientConnector,
 
       logger.info("[DocumentsPostController][show]")
 
-      attachmentsService.getAttachmentList(profile.registrationId).map {
+      attachmentsService.getAttachmentList(profile.registrationId).flatMap {
         case attachments if attachments.contains(VAT2) =>
-          Redirect(controllers.attachments.routes.Vat2DocumentsPostController.show)
+          Future.successful(Redirect(controllers.attachments.routes.Vat2DocumentsPostController.show))
 
         case attachments if attachments.contains(VAT5L) =>
-          Redirect(controllers.attachments.routes.Vat5LDocumentsPostController.show)
+          Future.successful(Redirect(controllers.attachments.routes.Vat5LDocumentsPostController.show))
 
         case _ =>
-          Ok(documentsPostPage())
+          identityDocumentNamesService.namesRequiringIdentityDocuments.map(names => Ok(documentsPostPage(names)))
       }
   }
 }

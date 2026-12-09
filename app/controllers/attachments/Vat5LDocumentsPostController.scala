@@ -19,15 +19,16 @@ package controllers.attachments
 import config.{AuthClientConnector, BaseControllerComponents, FrontendAppConfig}
 import controllers.BaseController
 import play.api.mvc.{Action, AnyContent}
-import services.{SessionProfile, SessionService}
+import services.{IdentityDocumentNamesService, SessionProfile, SessionService}
 import views.html.attachments.Vat5LDocumentsPost
 
 import javax.inject.{Inject, Singleton}
-import scala.concurrent.{ExecutionContext, Future}
+import scala.concurrent.ExecutionContext
 
 @Singleton
 class Vat5LDocumentsPostController @Inject()(val authConnector: AuthClientConnector,
                                              val sessionService: SessionService,
+                                             identityDocumentNamesService: IdentityDocumentNamesService,
                                              vat5LDocumentsPost: Vat5LDocumentsPost)
                                             (implicit appConfig: FrontendAppConfig,
                                              val executionContext: ExecutionContext,
@@ -35,8 +36,7 @@ class Vat5LDocumentsPostController @Inject()(val authConnector: AuthClientConnec
   extends BaseController with SessionProfile {
 
   val show: Action[AnyContent] = isAuthenticatedWithProfile {
-    implicit request =>
-      _ =>
-        Future.successful(Ok(vat5LDocumentsPost()))
+    implicit request => implicit profile =>
+      identityDocumentNamesService.namesRequiringIdentityDocuments.map(names => Ok(vat5LDocumentsPost(names)))
   }
 }

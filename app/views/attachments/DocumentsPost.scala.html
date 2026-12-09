@@ -34,7 +34,7 @@
         saveProgressButton: components.saveProgressButton
 )
 
-@()(implicit request: Request[_], messages: Messages, appConfig: FrontendAppConfig)
+@(identityNames: Seq[String])(implicit request: Request[_], messages: Messages, appConfig: FrontendAppConfig)
 
 @layout(pageTitle = Some(titleNoForm(messages("attachments.documentsPost.title")))) {
 
@@ -46,14 +46,7 @@
 
     @p { @messages("attachments.documentsPost.forms.para1") }
 
-    @bulletsHtml(List(
-        vat2Block,
-        vat5LBlock,
-        vat5051Block,
-        vat1TRBlock,
-        identityBlock,
-        evidenceBlock
-    ): _ *)
+    @bulletsHtml((List(vat2Block, vat5LBlock, vat5051Block, vat1TRBlock) ++ identityBullets): _ *)
 
     @identityDocuments()
 
@@ -106,6 +99,19 @@
 @vat1TRBlock = {
     @Html(messages("attachments.documentsPost.forms.bullet4.vat1tr.link", appConfig.vat1trLink))
     @messages("attachments.documentsPost.forms.bullet4.vat1tr.text")
+}
+
+@identityBullets = @{
+    if (identityNames.isEmpty) {
+        List(identityBlock, evidenceBlock)
+    } else {
+        identityNames.flatMap { name =>
+            List(
+                HtmlFormat.escape(messages("attachments.documentsPost.forms.bullet5.proof.named", name)),
+                HtmlFormat.escape(messages("attachments.documentsPost.forms.bullet6.evidence.named", name))
+            )
+        }
+    }
 }
 
 @identityBlock = {

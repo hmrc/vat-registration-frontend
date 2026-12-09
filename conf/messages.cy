@@ -1545,6 +1545,8 @@ attachments.documentsPost.forms.bullet4.vat1tr.link      = <a href="{0}">VAT1TR<
 attachments.documentsPost.forms.bullet4.vat1tr.text      =  - person sy’n agored i TAW, ond sydd heb ei sefydlu yn y DU (NETP) sydd am benodi cynrychiolydd treth
 attachments.documentsPost.forms.bullet5.proof            = Eich prawf o hunaniaeth
 attachments.documentsPost.forms.bullet6.evidence         = Eich tystiolaeth hunaniaeth
+attachments.documentsPost.forms.bullet5.proof.named      = TODO-WELSH-PLACEHOLDER
+attachments.documentsPost.forms.bullet6.evidence.named   = TODO-WELSH-PLACEHOLDER
 
 attachments.documentsPost.identity.head            = Pa ddogfennau adnabod allaf eu darparu?
 attachments.documentsPost.identity.title1          = Dogfennau i brofi pwy ydych
