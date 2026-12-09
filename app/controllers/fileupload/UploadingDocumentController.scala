@@ -65,6 +65,9 @@ class UploadingDocumentController @Inject()(uploadingDocument: UploadingDocument
         details.fileStatus match {
           case InProgress => Redirect(routes.UploadingDocumentController.show)
           case Ready if isEnabled(VrsNewAttachmentJourney) &&
+            DocumentUploadSummaryController.extraIdentityAttachmentTypes.contains(details.attachmentType) =>
+            Redirect(routes.DocumentUploadSummaryController.show)
+          case Ready if isEnabled(VrsNewAttachmentJourney) &&
             !DocumentUploadSummaryController.optionToTaxAttachmentTypes.contains(details.attachmentType) =>
             Redirect(routes.UploadSummaryController.show)
           case Ready => Redirect(routes.DocumentUploadSummaryController.show)

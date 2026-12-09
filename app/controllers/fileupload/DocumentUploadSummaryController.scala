@@ -18,7 +18,7 @@ package controllers.fileupload
 
 import config.{BaseControllerComponents, FrontendAppConfig}
 import controllers.BaseController
-import controllers.fileupload.DocumentUploadSummaryController.{maxSupportingLandAndPropertyDocs, optionToTaxAttachmentTypes}
+import controllers.fileupload.DocumentUploadSummaryController.{extraIdentityAttachmentTypes, maxSupportingLandAndPropertyDocs, optionToTaxAttachmentTypes}
 import featuretoggle.FeatureSwitch.VrsNewAttachmentJourney
 import featuretoggle.FeatureToggleSupport
 import forms.DocumentUploadSummaryForm
@@ -62,7 +62,9 @@ class DocumentUploadSummaryController @Inject()(view: DocumentUploadSummary,
       } yield {
         uploadSummaryRows match {
           case _ if isEnabled(VrsNewAttachmentJourney) && !upscanResponse.exists(isReadyOptionToTaxRecord) =>
-            Redirect(routes.UploadSummaryController.show)
+            request.session.get(FailedUploadRedirect.referenceSessionKey)
+              .flatMap(nextIdentityEvidenceUpload(_, upscanResponse, incompleteAttachments))
+              .fold(Redirect(routes.UploadSummaryController.show))(token => Redirect(routes.UploadAttachmentController.show(token)))
           case Nil =>
             Redirect(routes.UploadDocumentController.show)
           case _ =>
@@ -126,6 +128,15 @@ class DocumentUploadSummaryController @Inject()(view: DocumentUploadSummary,
     case _ => false
   }
 
+  private def nextIdentityEvidenceUpload(reference: String,
+                                         upscanResponse: Seq[UpscanDetails],
+                                         incompleteAttachments: Seq[AttachmentType]): Option[String] =
+    upscanResponse
+      .find(details => details.reference == reference && details.fileStatus == Ready)
+      .map(_.attachmentType)
+      .filter(attachmentType => extraIdentityAttachmentTypes.contains(attachmentType) && incompleteAttachments.contains(attachmentType))
+      .flatMap(AttachmentType.map.get)
+
   private def isReadyOptionToTaxRecord(details: UpscanDetails): Boolean =
     details.fileStatus == Ready && optionToTaxAttachmentTypes.contains(details.attachmentType)
 
@@ -143,4 +154,6 @@ object DocumentUploadSummaryController {
   val maxSupportingLandAndPropertyDocs = 20
 
   val optionToTaxAttachmentTypes: Set[AttachmentType] = Set(Attachment1614a, Attachment1614h, LandPropertyOtherDocs)
+
+  val extraIdentityAttachmentTypes: Set[AttachmentType] = Set(ExtraIdentityEvidence, ExtraTransactorIdentityEvidence)
 }

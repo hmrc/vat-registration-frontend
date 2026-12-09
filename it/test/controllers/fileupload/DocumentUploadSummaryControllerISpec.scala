@@ -70,6 +70,102 @@ class DocumentUploadSummaryControllerISpec extends ControllerISpec {
     disable(VrsNewAttachmentJourney)
   }
 
+  val justUploadedReference = "just-uploaded-ref"
+
+  def cookieWithUploadReference(reference: String): (String, String) =
+    HeaderNames.COOKIE -> SessionCookieBaker.cookieValue(SessionCookieBaker.cookieData() + (FailedUploadRedirect.referenceSessionKey -> reference))
+
+  trait AfterUpload extends Setup {
+    def locationAfterUpload(uploads: List[UpscanDetails], incomplete: List[AttachmentType], sessionReference: String): Option[String] = {
+      given()
+        .user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(uploads)
+        .attachmentsApi.getIncompleteAttachments(incomplete)
+        .registrationApi.getSection[Attachments](Some(Attachments(Some(Upload))))
+
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(pageUrl)(cookieWithUploadReference(sessionReference)).get())
+
+      res.status mustBe SEE_OTHER
+      res.header(HeaderNames.LOCATION)
+    }
+  }
+
+  s"GET $pageUrl after an identity evidence upload with VrsNewAttachmentJourney enabled" must {
+    Seq[(AttachmentType, String)](
+      ExtraIdentityEvidence -> "extraIdentityEvidence",
+      ExtraTransactorIdentityEvidence -> "extraTransactorIdentityEvidence"
+    ).foreach { case (attachmentType, token) =>
+      s"return to the $attachmentType page when the file just uploaded is the first of two" in new AfterUpload {
+        enable(VrsNewAttachmentJourney)
+        locationAfterUpload(
+          uploads = List(attachmentDetails(attachmentType).copy(reference = justUploadedReference)),
+          incomplete = List(attachmentType),
+          sessionReference = justUploadedReference
+        ) mustBe Some(routes.UploadAttachmentController.show(token).url)
+      }
+
+      s"go to the new upload summary when the $attachmentType file just uploaded completes the pair" in new AfterUpload {
+        enable(VrsNewAttachmentJourney)
+        locationAfterUpload(
+          uploads = List(
+            attachmentDetails(attachmentType).copy(reference = "earlier-ref"),
+            attachmentDetails(attachmentType).copy(reference = justUploadedReference)
+          ),
+          incomplete = List(VAT2),
+          sessionReference = justUploadedReference
+        ) mustBe Some(routes.UploadSummaryController.show.url)
+      }
+    }
+
+    "go to the new upload summary when the file just uploaded is not identity evidence, even if identity evidence is still needed" in new AfterUpload {
+      enable(VrsNewAttachmentJourney)
+      locationAfterUpload(
+        uploads = List(
+          attachmentDetails(ExtraIdentityEvidence).copy(reference = "earlier-ref"),
+          attachmentDetails(PrimaryIdentityEvidence).copy(reference = justUploadedReference)
+        ),
+        incomplete = List(ExtraIdentityEvidence),
+        sessionReference = justUploadedReference
+      ) mustBe Some(routes.UploadSummaryController.show.url)
+    }
+
+    "go to the new upload summary when the identity evidence upload in the session has not finished" in new AfterUpload {
+      enable(VrsNewAttachmentJourney)
+      locationAfterUpload(
+        uploads = List(attachmentDetails(ExtraIdentityEvidence).copy(reference = justUploadedReference, fileStatus = InProgress)),
+        incomplete = List(ExtraIdentityEvidence),
+        sessionReference = justUploadedReference
+      ) mustBe Some(routes.UploadSummaryController.show.url)
+    }
+
+    "go to the new upload summary when the session reference matches no upload" in new AfterUpload {
+      enable(VrsNewAttachmentJourney)
+      locationAfterUpload(
+        uploads = List(attachmentDetails(ExtraIdentityEvidence).copy(reference = "earlier-ref")),
+        incomplete = List(ExtraIdentityEvidence),
+        sessionReference = justUploadedReference
+      ) mustBe Some(routes.UploadSummaryController.show.url)
+    }
+  }
+
+  s"GET $pageUrl after an identity evidence upload with VrsNewAttachmentJourney disabled" must {
+    "show the old summary page" in new Setup {
+      given()
+        .user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(List(attachmentDetails(ExtraIdentityEvidence).copy(reference = justUploadedReference)))
+        .attachmentsApi.getIncompleteAttachments(List(ExtraIdentityEvidence))
+        .registrationApi.getSection[Attachments](Some(Attachments(Some(Upload))))
+
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(pageUrl)(cookieWithUploadReference(justUploadedReference)).get())
+
+      res.status mustBe OK
+    }
+  }
+
   s"GET $pageUrl with VrsNewAttachmentJourney enabled" must {
     "redirect to the new upload summary when no option to tax document is uploaded" in new Setup {
       enable(VrsNewAttachmentJourney)
