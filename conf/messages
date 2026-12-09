@@ -1548,9 +1548,6 @@ attachments.postDocumentsChange.question               = Do you still want to ch
 attachments.postDocumentsChange.no                     = No, I want to stay with uploading
 attachments.postDocumentsChange.error.required         = Select yes if you still want to change to posting your documents
 
-# POSTAL ERROR
-attachments.documentsPostError.title                              = Upload is already in progress
-
 # IDENTITY EVIDENCE REQUIRED
 attachments.identityEvidenceRequired.title                      = You must send us three identity documents in order for us to process this VAT application
 attachments.identityEvidenceRequired.evidence.start             = We need

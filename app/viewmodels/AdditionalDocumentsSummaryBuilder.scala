@@ -37,7 +37,7 @@ class AdditionalDocumentsSummaryBuilder @Inject()(govukSummaryList: GovukSummary
 
   def build(method: AttachmentMethod, uploadRows: Seq[UploadSummaryRow])(implicit messages: Messages): HtmlFormat.Appendable = {
     val (methodAnswerKey, methodUrl, documentRows) = method match {
-      case Upload => (MethodUploadKey, attachmentRoutes.PostDocumentsChangeController.show.url, uploadRows)
+      case Upload => (MethodUploadKey, s"${attachmentRoutes.PostDocumentsChangeController.show.url}$QueryPrefix${CheckYourAnswersReturn.query}", uploadRows)
       case Post => (MethodPostKey, attachmentRoutes.AttachmentMethodController.show.url, Seq.empty[UploadSummaryRow])
     }
 

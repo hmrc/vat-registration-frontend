@@ -18,14 +18,16 @@ package controllers.attachments
 
 import config.{AuthClientConnector, BaseControllerComponents, FrontendAppConfig}
 import controllers.BaseController
+import controllers.fileupload.CheckYourAnswersReturn
 import featuretoggle.FeatureSwitch.VrsNewAttachmentJourney
 import featuretoggle.FeatureToggleSupport
 import forms.PostDocumentsChangeForm
 import models.CurrentProfile
-import models.api.{Post, Upload}
-import play.api.mvc.{Action, AnyContent, Request, Result}
+import models.api.Post
+import play.api.mvc.{Action, AnyContent, Call, Request, Result}
 import services.{AttachmentsService, SessionProfile, SessionService, UpscanService}
 import utils.LoggingUtil
+import viewmodels.AdditionalDocumentsSummaryBuilder
 import views.html.attachments.PostDocumentsChange
 
 import javax.inject.{Inject, Singleton}
@@ -43,17 +45,21 @@ class PostDocumentsChangeController @Inject()(val authConnector: AuthClientConne
   extends BaseController with SessionProfile with FeatureToggleSupport with LoggingUtil {
 
   val show: Action[AnyContent] = isAuthenticatedWithProfile { implicit request => implicit profile =>
-    whenUploadMethod {
-      Future.successful(Ok(postDocumentsChangePage(PostDocumentsChangeForm())))
+    whenUploadsExist {
+      attachmentsService.getIncompleteAttachments(profile.registrationId).map { incomplete =>
+        Ok(postDocumentsChangePage(PostDocumentsChangeForm(), incomplete.isEmpty, formAction))
+      }
     }
   }
 
   val submit: Action[AnyContent] = isAuthenticatedWithProfile { implicit request => implicit profile =>
-    whenUploadMethod {
+    whenUploadsExist {
       PostDocumentsChangeForm().bindFromRequest().fold(
         formWithErrors => {
           logger.warn("[PostDocumentsChangeController][submit] No answer selected")
-          Future.successful(BadRequest(postDocumentsChangePage(formWithErrors)))
+          attachmentsService.getIncompleteAttachments(profile.registrationId).map { incomplete =>
+            BadRequest(postDocumentsChangePage(formWithErrors, incomplete.isEmpty, formAction))
+          }
         },
         {
           case true =>
@@ -63,20 +69,35 @@ class PostDocumentsChangeController @Inject()(val authConnector: AuthClientConne
               _ <- attachmentsService.storeAttachmentDetails(profile.registrationId, Post)
             } yield Redirect(routes.DocumentsPostController.show)
           case false =>
-            logger.info("[PostDocumentsChangeController][submit] No selected; returning to check your answers")
-            Future.successful(Redirect(controllers.routes.SummaryController.show))
+            logger.info("[PostDocumentsChangeController][submit] No selected; keeping uploads")
+            Future.successful(Redirect(
+              if (CheckYourAnswersReturn.requested(request)) controllers.routes.SummaryController.show
+              else controllers.fileupload.routes.UploadSummaryController.show
+            ))
         }
       )
     }
   }
 
-  private def whenUploadMethod(body: => Future[Result])(implicit request: Request[_], profile: CurrentProfile): Future[Result] =
+  private def formAction(implicit request: Request[_]): Call = {
+    val submitCall = routes.PostDocumentsChangeController.submit
+    if (CheckYourAnswersReturn.requested(request)) {
+      Call(submitCall.method, s"${submitCall.url}${AdditionalDocumentsSummaryBuilder.QueryPrefix}${CheckYourAnswersReturn.query}")
+    } else {
+      submitCall
+    }
+  }
+
+  private def whenUploadsExist(body: => Future[Result])(implicit request: Request[_], profile: CurrentProfile): Future[Result] =
     if (!isEnabled(VrsNewAttachmentJourney)) {
       Future.successful(Redirect(controllers.routes.SummaryController.show))
     } else {
-      attachmentsService.getAttachmentDetails(profile.registrationId).flatMap {
-        case Some(attachments) if attachments.method.contains(Upload) => body
-        case _ => Future.successful(Redirect(controllers.routes.SummaryController.show))
+      upscanService.fetchAllUpscanDetails(profile.registrationId).flatMap { details =>
+        if (details.nonEmpty) {
+          body
+        } else {
+          Future.successful(Redirect(routes.PostalConfirmationController.show))
+        }
       }
     }
 }

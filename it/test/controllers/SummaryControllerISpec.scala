@@ -214,7 +214,7 @@ class SummaryControllerISpec extends ControllerISpec {
       res.status mustBe OK
       val doc = Jsoup.parse(res.body)
       sectionHeadings(doc).lastOption mustBe Some(additionalDocumentsHeading)
-      val methodRow = rowFor(doc, "/post-documents-change")
+      val methodRow = rowFor(doc, "/post-documents-change?source=check-your-answers")
       methodRow.select(".govuk-summary-list__value").text mustBe "Upload"
       additionalDocumentsContent(doc).select("h3").text mustBe "Uploaded documents"
 

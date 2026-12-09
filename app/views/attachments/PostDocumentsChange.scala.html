@@ -26,7 +26,7 @@
     button: components.button
 )
 
-@(postDocumentsChangeForm: Form[Boolean])(implicit request: Request[_], messages: Messages, appConfig: FrontendAppConfig)
+@(postDocumentsChangeForm: Form[Boolean], allUploaded: Boolean, formAction: Call)(implicit request: Request[_], messages: Messages, appConfig: FrontendAppConfig)
 
 @layout(pageTitle = Some(title(postDocumentsChangeForm, messages("attachments.postDocumentsChange.title")))) {
 
@@ -34,11 +34,13 @@
 
     @h1("attachments.postDocumentsChange.heading")
 
-    @p{ @messages("attachments.postDocumentsChange.para1") }
+    @if(allUploaded) {
+        @p{ @messages("attachments.postDocumentsChange.para1") }
+    }
 
     @p{ @messages("attachments.postDocumentsChange.para2") }
 
-    @form(action = controllers.attachments.routes.PostDocumentsChangeController.submit, 'autoComplete -> "off") {
+    @form(action = formAction, 'autoComplete -> "off") {
         @yesNoRadio(
             form = postDocumentsChangeForm,
             headingKey = messages("attachments.postDocumentsChange.question"),

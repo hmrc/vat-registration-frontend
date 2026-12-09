@@ -22,7 +22,9 @@ import featuretoggle.FeatureSwitch.VrsNewAttachmentJourney
 import itutil.ControllerISpec
 import models.ApiKey
 import models.api._
+import models.external.upscan.{Ready, UpscanDetails}
 import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
 import play.api.http.HeaderNames
 import play.api.libs.json.Json
 import play.api.libs.ws.WSResponse
@@ -33,27 +35,43 @@ import scala.jdk.CollectionConverters._
 class PostDocumentsChangeControllerISpec extends ControllerISpec {
 
   val url = "/post-documents-change"
+  val sourceQuery = "?source=check-your-answers"
   val attachmentsSectionUrl = s"/vatreg/registrations/1/sections/${ApiKey[Attachments]}"
   val upscanDetailsUrl = "/vatreg/1/upscan-file-details"
+  val incompleteAttachmentsUrl = "/vatreg/1/incomplete-attachments"
   val summaryUrl: String = controllers.routes.SummaryController.show.url
+  val uploadSummaryUrl: String = controllers.fileupload.routes.UploadSummaryController.show.url
+  val postalConfirmationUrl: String = routes.PostalConfirmationController.show.url
 
   val uploadAttachments: Attachments = Attachments(Some(Upload))
   val postAttachments: Attachments = Attachments(Some(Post))
+  val readyRecords: List[UpscanDetails] = List(UpscanDetails(VAT51, "ref", None, Ready, None))
+
+  val para1 = "You have already uploaded all the documents we need for your VAT registration application."
+  val para2 = "Choosing to post your documents now will delete all the documents you’ve uploaded."
 
   override def afterEach(): Unit = {
     super.afterEach()
     disable(VrsNewAttachmentJourney)
   }
 
-  def verifyNoAttachmentSectionWrite(): Unit = verify(0, putRequestedFor(urlPathEqualTo(attachmentsSectionUrl)))
-  def verifyNoUpscanDelete(): Unit = verify(0, deleteRequestedFor(urlPathEqualTo(upscanDetailsUrl)))
-  def verifyNoAttachmentSectionRead(): Unit = verify(0, getRequestedFor(urlPathEqualTo(attachmentsSectionUrl)))
+  def verifyPuts(count: Int): Unit = verify(count, putRequestedFor(urlPathEqualTo(attachmentsSectionUrl)))
+  def verifyDeletes(count: Int): Unit = verify(count, deleteRequestedFor(urlPathEqualTo(upscanDetailsUrl)))
+  def verifyUpscanFetches(count: Int): Unit = verify(count, getRequestedFor(urlPathEqualTo(upscanDetailsUrl)))
+  def verifyIncompleteFetches(count: Int): Unit = verify(count, getRequestedFor(urlPathEqualTo(incompleteAttachmentsUrl)))
+  def verifySectionReads(count: Int): Unit = verify(count, getRequestedFor(urlPathEqualTo(attachmentsSectionUrl)))
+  def putMethods(): List[String] =
+    findAll(putRequestedFor(urlPathEqualTo(attachmentsSectionUrl))).asScala.toList
+      .map((r: LoggedRequest) => (Json.parse(r.getBodyAsString) \ "method").as[String])
 
+  def paragraphs(doc: Document): List[String] = doc.select("main p").eachText().asScala.toList
 
   "GET /post-documents-change" must {
-    "render the page with unchecked radios when the switch is on and the method is Upload (B1)" in new Setup {
+    "render the page with both paragraphs and a plain form action when records exist and nothing is incomplete (W1)" in new Setup {
       enable(VrsNewAttachmentJourney)
-      given().user.isAuthorised().registrationApi.getSection[Attachments](Some(uploadAttachments))
+      given().user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(readyRecords)
+        .attachmentsApi.getIncompleteAttachments(List.empty)
       insertCurrentProfileIntoDb(currentProfile, sessionString)
 
       val res: WSResponse = await(buildClient(url).get())
@@ -62,66 +80,155 @@ class PostDocumentsChangeControllerISpec extends ControllerISpec {
       val doc = Jsoup.parse(res.body)
       doc.title mustBe "Change to posting your documents - Register for VAT - GOV.UK"
       doc.select("h1").text mustBe "Posting your documents"
-      doc.select("main p").eachText().asScala.toList must contain allOf(
-        "You have already uploaded all the documents we need for your VAT registration application.",
-        "Choosing to post your documents now will delete all the documents you’ve uploaded."
-      )
+      paragraphs(doc) must contain allOf(para1, para2)
+      doc.select("form").attr("action") mustBe "/register-for-vat/post-documents-change"
       doc.select("fieldset legend").text mustBe "Do you still want to change to posting your documents?"
       doc.select("label[for=value]").text mustBe "Yes"
       doc.select("label[for=value-no]").text mustBe "No, I want to stay with uploading"
       doc.select("input[value=true]").hasAttr("checked") mustBe false
       doc.select("input[value=false]").hasAttr("checked") mustBe false
       doc.select("button[type=submit]").text mustBe "Continue"
+      verifySectionReads(0)
     }
 
-    "redirect to check your answers and not read attachments when the switch is off (B2)" in new Setup {
+    "render only the second paragraph when something is incomplete (W2)" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given().user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(readyRecords)
+        .attachmentsApi.getIncompleteAttachments(List(VAT2))
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(url).get())
+
+      res.status mustBe OK
+      val paras = paragraphs(Jsoup.parse(res.body))
+      paras must contain(para2)
+      paras must not contain para1
+    }
+
+    "carry the check your answers query in the form action when it is requested (W3)" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given().user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(readyRecords)
+        .attachmentsApi.getIncompleteAttachments(List.empty)
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(url + sourceQuery).get())
+
+      res.status mustBe OK
+      Jsoup.parse(res.body).select("form").attr("action") mustBe s"/register-for-vat/post-documents-change$sourceQuery"
+    }
+
+    "redirect to postal confirmation without reading incomplete attachments when there are no records (W4)" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given().user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(List.empty)
+        .attachmentsApi.getIncompleteAttachments(List.empty)
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(url).get())
+
+      res.status mustBe SEE_OTHER
+      res.header(HeaderNames.LOCATION) mustBe Some(postalConfirmationUrl)
+      verifyIncompleteFetches(0)
+    }
+
+    "render the page when the stored method is Upload (W5)" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given().user.isAuthorised()
+        .registrationApi.getSection[Attachments](Some(uploadAttachments))
+        .upscanApi.fetchAllUpscanDetails(readyRecords)
+        .attachmentsApi.getIncompleteAttachments(List.empty)
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(url).get())
+
+      res.status mustBe OK
+      verifySectionReads(0)
+    }
+
+    "render the page when the stored method is Post (W5)" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given().user.isAuthorised()
+        .registrationApi.getSection[Attachments](Some(postAttachments))
+        .upscanApi.fetchAllUpscanDetails(readyRecords)
+        .attachmentsApi.getIncompleteAttachments(List.empty)
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(url).get())
+
+      res.status mustBe OK
+      verifySectionReads(0)
+    }
+
+    "render the page when the stored method is unset (W5)" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given().user.isAuthorised()
+        .registrationApi.getSection[Attachments](Some(Attachments(None)))
+        .upscanApi.fetchAllUpscanDetails(readyRecords)
+        .attachmentsApi.getIncompleteAttachments(List.empty)
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(url).get())
+
+      res.status mustBe OK
+      verifySectionReads(0)
+    }
+
+    "redirect to check your answers and call nothing downstream when the switch is off (W6)" in new Setup {
       disable(VrsNewAttachmentJourney)
-      given().user.isAuthorised().registrationApi.getSection[Attachments](Some(uploadAttachments))
+      given().user.isAuthorised()
+        .registrationApi.getSection[Attachments](Some(uploadAttachments))
+        .upscanApi.fetchAllUpscanDetails(readyRecords)
+        .attachmentsApi.getIncompleteAttachments(List.empty)
       insertCurrentProfileIntoDb(currentProfile, sessionString)
 
       val res: WSResponse = await(buildClient(url).get())
 
       res.status mustBe SEE_OTHER
       res.header(HeaderNames.LOCATION) mustBe Some(summaryUrl)
-      verifyNoAttachmentSectionRead()
+      verifyUpscanFetches(0)
+      verifyIncompleteFetches(0)
+      verifySectionReads(0)
     }
 
-    "redirect to check your answers when the method is Post (B3)" in new Setup {
+    "return 500 when the upscan lookup fails with a server error (W7)" in new Setup {
       enable(VrsNewAttachmentJourney)
-      given().user.isAuthorised().registrationApi.getSection[Attachments](Some(postAttachments))
+      given().user.isAuthorised().upscanApi.fetchAllUpscanDetailsFails(INTERNAL_SERVER_ERROR)
       insertCurrentProfileIntoDb(currentProfile, sessionString)
 
       val res: WSResponse = await(buildClient(url).get())
 
-      res.status mustBe SEE_OTHER
-      res.header(HeaderNames.LOCATION) mustBe Some(summaryUrl)
+      res.status mustBe INTERNAL_SERVER_ERROR
     }
 
-    "redirect to check your answers when the section is missing (B4)" in new Setup {
+    "return 500 when the upscan lookup returns 404 (W7)" in new Setup {
       enable(VrsNewAttachmentJourney)
-      given().user.isAuthorised().registrationApi.getSection[Attachments](None)
+      given().user.isAuthorised().upscanApi.fetchAllUpscanDetailsFails(NOT_FOUND)
       insertCurrentProfileIntoDb(currentProfile, sessionString)
 
       val res: WSResponse = await(buildClient(url).get())
 
-      res.status mustBe SEE_OTHER
-      res.header(HeaderNames.LOCATION) mustBe Some(summaryUrl)
+      res.status mustBe INTERNAL_SERVER_ERROR
     }
 
-    "redirect to check your answers when the method is unset (B4)" in new Setup {
+    "return 500 when the incomplete attachments lookup fails with a server error (W8)" in new Setup {
       enable(VrsNewAttachmentJourney)
-      given().user.isAuthorised().registrationApi.getSection[Attachments](Some(Attachments(None)))
+      given().user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(readyRecords)
+        .attachmentsApi.getIncompleteAttachmentsFails(INTERNAL_SERVER_ERROR)
       insertCurrentProfileIntoDb(currentProfile, sessionString)
 
       val res: WSResponse = await(buildClient(url).get())
 
-      res.status mustBe SEE_OTHER
-      res.header(HeaderNames.LOCATION) mustBe Some(summaryUrl)
+      res.status mustBe INTERNAL_SERVER_ERROR
     }
 
-    "return 500 when reading the attachments section fails (B5)" in new Setup {
+    "return 500 when the incomplete attachments lookup returns 404 (W8)" in new Setup {
       enable(VrsNewAttachmentJourney)
-      given().user.isAuthorised().registrationApi.getSectionFails[Attachments]()
+      given().user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(readyRecords)
+        .attachmentsApi.getIncompleteAttachmentsFails(NOT_FOUND)
       insertCurrentProfileIntoDb(currentProfile, sessionString)
 
       val res: WSResponse = await(buildClient(url).get())
@@ -131,9 +238,10 @@ class PostDocumentsChangeControllerISpec extends ControllerISpec {
   }
 
   "POST /post-documents-change" must {
-    "delete the uploads, then store Post, then redirect to the posting page when yes is chosen (B6)" in new Setup {
+    "delete the uploads once, store Post once and redirect to the posting page when yes is chosen (W9)" in new Setup {
       enable(VrsNewAttachmentJourney)
       given().user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(readyRecords)
         .registrationApi.getSection[Attachments](Some(uploadAttachments))
         .registrationApi.replaceSectionWithoutCheckingData(postAttachments)
         .upscanApi.deleteAttachments()
@@ -143,27 +251,75 @@ class PostDocumentsChangeControllerISpec extends ControllerISpec {
 
       res.status mustBe SEE_OTHER
       res.header(HeaderNames.LOCATION) mustBe Some(routes.DocumentsPostController.show.url)
-      verify(1, deleteRequestedFor(urlPathEqualTo(upscanDetailsUrl)))
-      val puts: List[LoggedRequest] = findAll(putRequestedFor(urlPathEqualTo(attachmentsSectionUrl))).asScala.toList
-      puts.map(r => (Json.parse(r.getBodyAsString) \ "method").as[String]) mustBe List(AttachmentMethod.map(Post))
+      verifyDeletes(1)
+      putMethods() mustBe List(AttachmentMethod.map(Post))
     }
 
-    "return to check your answers without changing anything when no is chosen (B7)" in new Setup {
+    "delete and store Post when yes is chosen and the stored method is unset (W10)" in new Setup {
       enable(VrsNewAttachmentJourney)
-      given().user.isAuthorised().registrationApi.getSection[Attachments](Some(uploadAttachments))
+      given().user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(readyRecords)
+        .registrationApi.getSection[Attachments](Some(Attachments(None)))
+        .registrationApi.replaceSectionWithoutCheckingData(postAttachments)
+        .upscanApi.deleteAttachments()
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(url).post(Map("value" -> "true")))
+
+      res.status mustBe SEE_OTHER
+      res.header(HeaderNames.LOCATION) mustBe Some(routes.DocumentsPostController.show.url)
+      verifyDeletes(1)
+      verifyPuts(1)
+    }
+
+    "delete and store Post when yes is chosen and the stored method is Post (W10)" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given().user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(readyRecords)
+        .registrationApi.getSection[Attachments](Some(postAttachments))
+        .registrationApi.replaceSectionWithoutCheckingData(postAttachments)
+        .upscanApi.deleteAttachments()
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(url).post(Map("value" -> "true")))
+
+      res.status mustBe SEE_OTHER
+      res.header(HeaderNames.LOCATION) mustBe Some(routes.DocumentsPostController.show.url)
+      verifyDeletes(1)
+      verifyPuts(1)
+    }
+
+    "return to the upload summary without changing anything when no is chosen without a source (W11)" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given().user.isAuthorised().upscanApi.fetchAllUpscanDetails(readyRecords)
       insertCurrentProfileIntoDb(currentProfile, sessionString)
 
       val res: WSResponse = await(buildClient(url).post(Map("value" -> "false")))
 
       res.status mustBe SEE_OTHER
-      res.header(HeaderNames.LOCATION) mustBe Some(summaryUrl)
-      verifyNoAttachmentSectionWrite()
-      verifyNoUpscanDelete()
+      res.header(HeaderNames.LOCATION) mustBe Some(uploadSummaryUrl)
+      verifyPuts(0)
+      verifyDeletes(0)
     }
 
-    "return 400 with the error when no answer is given (B8)" in new Setup {
+    "return to check your answers without changing anything when no is chosen with the source query (W12)" in new Setup {
       enable(VrsNewAttachmentJourney)
-      given().user.isAuthorised().registrationApi.getSection[Attachments](Some(uploadAttachments))
+      given().user.isAuthorised().upscanApi.fetchAllUpscanDetails(readyRecords)
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(url + sourceQuery).post(Map("value" -> "false")))
+
+      res.status mustBe SEE_OTHER
+      res.header(HeaderNames.LOCATION) mustBe Some(summaryUrl)
+      verifyPuts(0)
+      verifyDeletes(0)
+    }
+
+    "return 400 with the error and both paragraphs when no answer is given and nothing is incomplete (W13)" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given().user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(readyRecords)
+        .attachmentsApi.getIncompleteAttachments(List.empty)
       insertCurrentProfileIntoDb(currentProfile, sessionString)
 
       val res: WSResponse = await(buildClient(url).post(Map.empty[String, String]))
@@ -173,26 +329,60 @@ class PostDocumentsChangeControllerISpec extends ControllerISpec {
       doc.title mustBe "Error: Change to posting your documents - Register for VAT - GOV.UK"
       doc.select(".govuk-error-summary__list a[href=#value]").text mustBe "Select yes if you still want to change to posting your documents"
       doc.select("#value-error").text mustBe "Error: Select yes if you still want to change to posting your documents"
-      verifyNoAttachmentSectionWrite()
-      verifyNoUpscanDelete()
+      paragraphs(doc) must contain allOf(para1, para2)
+      verifyPuts(0)
+      verifyDeletes(0)
     }
 
-    "return 400 when the answer is not a boolean (B9)" in new Setup {
+    "return 400 with only the second paragraph when no answer is given and something is incomplete (W13)" in new Setup {
       enable(VrsNewAttachmentJourney)
-      given().user.isAuthorised().registrationApi.getSection[Attachments](Some(uploadAttachments))
+      given().user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(readyRecords)
+        .attachmentsApi.getIncompleteAttachments(List(VAT2))
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(url).post(Map.empty[String, String]))
+
+      res.status mustBe BAD_REQUEST
+      val paras = paragraphs(Jsoup.parse(res.body))
+      paras must contain(para2)
+      paras must not contain para1
+      verifyPuts(0)
+      verifyDeletes(0)
+    }
+
+    "keep the check your answers query in the form action of the 400 page (W13)" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given().user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(readyRecords)
+        .attachmentsApi.getIncompleteAttachments(List.empty)
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(url + sourceQuery).post(Map.empty[String, String]))
+
+      res.status mustBe BAD_REQUEST
+      Jsoup.parse(res.body).select("form").attr("action") mustBe s"/register-for-vat/post-documents-change$sourceQuery"
+    }
+
+    "return 400 when the answer is not a boolean (W14)" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given().user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(readyRecords)
+        .attachmentsApi.getIncompleteAttachments(List.empty)
       insertCurrentProfileIntoDb(currentProfile, sessionString)
 
       val res: WSResponse = await(buildClient(url).post(Map("value" -> "maybe")))
 
       res.status mustBe BAD_REQUEST
       Jsoup.parse(res.body).select("#value-error").text mustBe "Error: Select yes if you still want to change to posting your documents"
-      verifyNoAttachmentSectionWrite()
-      verifyNoUpscanDelete()
+      verifyPuts(0)
+      verifyDeletes(0)
     }
 
-    "return 500 and not store anything when deleting the uploads fails with a server error (B10)" in new Setup {
+    "return 500 and store nothing when deleting the uploads fails with a server error (W15)" in new Setup {
       enable(VrsNewAttachmentJourney)
       given().user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(readyRecords)
         .registrationApi.getSection[Attachments](Some(uploadAttachments))
         .registrationApi.replaceSectionWithoutCheckingData(postAttachments)
         .upscanApi.deleteAttachmentsFails(INTERNAL_SERVER_ERROR)
@@ -201,12 +391,13 @@ class PostDocumentsChangeControllerISpec extends ControllerISpec {
       val res: WSResponse = await(buildClient(url).post(Map("value" -> "true")))
 
       res.status mustBe INTERNAL_SERVER_ERROR
-      verifyNoAttachmentSectionWrite()
+      verifyPuts(0)
     }
 
-    "return 500 and not store anything when deleting the uploads returns 404 (B10)" in new Setup {
+    "return 500 and store nothing when deleting the uploads returns 404 (W15)" in new Setup {
       enable(VrsNewAttachmentJourney)
       given().user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(readyRecords)
         .registrationApi.getSection[Attachments](Some(uploadAttachments))
         .registrationApi.replaceSectionWithoutCheckingData(postAttachments)
         .upscanApi.deleteAttachmentsFails(NOT_FOUND)
@@ -215,12 +406,13 @@ class PostDocumentsChangeControllerISpec extends ControllerISpec {
       val res: WSResponse = await(buildClient(url).post(Map("value" -> "true")))
 
       res.status mustBe INTERNAL_SERVER_ERROR
-      verifyNoAttachmentSectionWrite()
+      verifyPuts(0)
     }
 
-    "return 500, not a redirect, when storing Post fails after the delete succeeded (B11)" in new Setup {
+    "return 500, not a redirect, when storing Post fails after the delete succeeded (W16)" in new Setup {
       enable(VrsNewAttachmentJourney)
       given().user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(readyRecords)
         .registrationApi.getSection[Attachments](Some(uploadAttachments))
         .registrationApi.replaceSectionFails[Attachments]()
         .upscanApi.deleteAttachments()
@@ -229,12 +421,30 @@ class PostDocumentsChangeControllerISpec extends ControllerISpec {
       val res: WSResponse = await(buildClient(url).post(Map("value" -> "true")))
 
       res.status mustBe INTERNAL_SERVER_ERROR
-      verify(1, deleteRequestedFor(urlPathEqualTo(upscanDetailsUrl)))
+      verifyDeletes(1)
     }
 
-    "redirect to check your answers and do nothing when the switch is off (B13)" in new Setup {
+    "redirect to postal confirmation and do nothing when yes is chosen and there are no records (W17)" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given().user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(List.empty)
+        .registrationApi.getSection[Attachments](Some(uploadAttachments))
+        .registrationApi.replaceSectionWithoutCheckingData(postAttachments)
+        .upscanApi.deleteAttachments()
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(url).post(Map("value" -> "true")))
+
+      res.status mustBe SEE_OTHER
+      res.header(HeaderNames.LOCATION) mustBe Some(postalConfirmationUrl)
+      verifyPuts(0)
+      verifyDeletes(0)
+    }
+
+    "redirect to check your answers and call nothing downstream when the switch is off (W18)" in new Setup {
       disable(VrsNewAttachmentJourney)
       given().user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(readyRecords)
         .registrationApi.getSection[Attachments](Some(uploadAttachments))
         .registrationApi.replaceSectionWithoutCheckingData(postAttachments)
         .upscanApi.deleteAttachments()
@@ -244,47 +454,16 @@ class PostDocumentsChangeControllerISpec extends ControllerISpec {
 
       res.status mustBe SEE_OTHER
       res.header(HeaderNames.LOCATION) mustBe Some(summaryUrl)
-      verifyNoAttachmentSectionRead()
-      verifyNoAttachmentSectionWrite()
-      verifyNoUpscanDelete()
+      verifyUpscanFetches(0)
+      verifySectionReads(0)
+      verifyPuts(0)
+      verifyDeletes(0)
     }
 
-    "redirect to check your answers and do nothing when the method is Post (B14)" in new Setup {
+    "return 500 and do nothing when the upscan lookup fails (W19)" in new Setup {
       enable(VrsNewAttachmentJourney)
       given().user.isAuthorised()
-        .registrationApi.getSection[Attachments](Some(postAttachments))
-        .registrationApi.replaceSectionWithoutCheckingData(postAttachments)
-        .upscanApi.deleteAttachments()
-      insertCurrentProfileIntoDb(currentProfile, sessionString)
-
-      val res: WSResponse = await(buildClient(url).post(Map("value" -> "true")))
-
-      res.status mustBe SEE_OTHER
-      res.header(HeaderNames.LOCATION) mustBe Some(summaryUrl)
-      verifyNoAttachmentSectionWrite()
-      verifyNoUpscanDelete()
-    }
-
-    "redirect to check your answers and do nothing when the section is missing (B15)" in new Setup {
-      enable(VrsNewAttachmentJourney)
-      given().user.isAuthorised()
-        .registrationApi.getSection[Attachments](None)
-        .registrationApi.replaceSectionWithoutCheckingData(postAttachments)
-        .upscanApi.deleteAttachments()
-      insertCurrentProfileIntoDb(currentProfile, sessionString)
-
-      val res: WSResponse = await(buildClient(url).post(Map("value" -> "true")))
-
-      res.status mustBe SEE_OTHER
-      res.header(HeaderNames.LOCATION) mustBe Some(summaryUrl)
-      verifyNoAttachmentSectionWrite()
-      verifyNoUpscanDelete()
-    }
-
-    "return 500 and do nothing when reading the section fails (B16)" in new Setup {
-      enable(VrsNewAttachmentJourney)
-      given().user.isAuthorised()
-        .registrationApi.getSectionFails[Attachments]()
+        .upscanApi.fetchAllUpscanDetailsFails(INTERNAL_SERVER_ERROR)
         .registrationApi.replaceSectionWithoutCheckingData(postAttachments)
         .upscanApi.deleteAttachments()
       insertCurrentProfileIntoDb(currentProfile, sessionString)
@@ -292,8 +471,20 @@ class PostDocumentsChangeControllerISpec extends ControllerISpec {
       val res: WSResponse = await(buildClient(url).post(Map("value" -> "true")))
 
       res.status mustBe INTERNAL_SERVER_ERROR
-      verifyNoAttachmentSectionWrite()
-      verifyNoUpscanDelete()
+      verifyPuts(0)
+      verifyDeletes(0)
+    }
+
+    "return 500 when the incomplete attachments lookup fails while rendering the error page (W20)" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given().user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(readyRecords)
+        .attachmentsApi.getIncompleteAttachmentsFails(INTERNAL_SERVER_ERROR)
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(url).post(Map.empty[String, String]))
+
+      res.status mustBe INTERNAL_SERVER_ERROR
     }
   }
 }

@@ -447,9 +447,6 @@ GET         /post-documents                                           controller
 GET         /post-vat2-documents                                      controllers.attachments.Vat2DocumentsPostController.show
 GET         /post-vat5L-documents                                     controllers.attachments.Vat5LDocumentsPostController.show
 
-## Documents Post Error
-GET         /post-documents-error                                     controllers.attachments.DocumentsPostErrorController.show
-
 ## Upload Summary Page
 GET         /upload-summary                                           controllers.fileupload.UploadSummaryController.show
 GET         /upload-summary/upload/:attachmentType                    controllers.fileupload.UploadAttachmentController.show(attachmentType: String)

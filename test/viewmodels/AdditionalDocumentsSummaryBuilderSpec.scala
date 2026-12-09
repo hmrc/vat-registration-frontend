@@ -92,7 +92,7 @@ class AdditionalDocumentsSummaryBuilderSpec extends VatRegSpec {
     "render the method row, the uploaded documents heading and one row per document for Upload (A4)" in {
       val doc = render(Upload, rows(fullRequired, fullUpscan))
 
-      val methodRow = rowWithChangeLink(doc, "/post-documents-change")
+      val methodRow = rowWithChangeLink(doc, s"/post-documents-change$sourceQuery")
       keyOf(methodRow) mustBe "Method of submission"
       valueOf(methodRow) mustBe "Upload"
       doc.select("h3").eachText().asScala.toList mustBe List("Uploaded documents")
@@ -144,11 +144,11 @@ class AdditionalDocumentsSummaryBuilderSpec extends VatRegSpec {
       )
     }
 
-    "leave the method links without the source marker (L3)" in {
+    "carry the source marker on the Upload method link only (L3, W22)" in {
       val upload = render(Upload, rows(List(VAT2), Seq(ready(VAT2, "ref-vat2", "vat2-file.pdf"))))
       val post = render(Post, Nil)
 
-      upload.select(".govuk-summary-list__actions a").attr("href") mustBe "/register-for-vat/post-documents-change"
+      upload.select(".govuk-summary-list__actions a").attr("href") mustBe "/register-for-vat/post-documents-change?source=check-your-answers"
       post.select(".govuk-summary-list__actions a").attr("href") mustBe "/register-for-vat/attachment-method"
     }
 
@@ -175,7 +175,7 @@ class AdditionalDocumentsSummaryBuilderSpec extends VatRegSpec {
       val doc = render(Upload, rows(List(Attachment1614a), Nil))
 
       doc.select(".govuk-summary-list__row").size mustBe 1
-      valueOf(rowWithChangeLink(doc, "/post-documents-change")) mustBe "Upload"
+      valueOf(rowWithChangeLink(doc, s"/post-documents-change$sourceQuery")) mustBe "Upload"
       doc.select("h3").size mustBe 0
       doc.select(".govuk-summary-list").size mustBe 1
     }
@@ -193,7 +193,7 @@ class AdditionalDocumentsSummaryBuilderSpec extends VatRegSpec {
 
     "render the Welsh content (A17)" in {
       val upload = render(Upload, rows(List(VAT2), Seq(ready(VAT2, "ref-vat2", "vat2-file.pdf"))), welshMessages)
-      val methodRow = rowWithChangeLink(upload, "/post-documents-change")
+      val methodRow = rowWithChangeLink(upload, s"/post-documents-change$sourceQuery")
       keyOf(methodRow) mustBe "Dull o gyflwyno"
       valueOf(methodRow) mustBe "Uwchlwytho"
       linkTextOf(methodRow) mustBe "Newid"
