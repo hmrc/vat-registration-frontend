@@ -16,8 +16,10 @@
 
 package controllers.fileupload
 
+import com.github.tomakehurst.wiremock.client.WireMock
 import com.github.tomakehurst.wiremock.client.WireMock.{containing, matchingJsonPath, postRequestedFor, urlPathEqualTo, verify}
 import controllers.fileupload.SupportingDocumentUploadController.maxSupportingDocuments
+import featuretoggle.FeatureSwitch.VrsNewAttachmentJourney
 import itutil.ControllerISpec
 import models.api._
 import models.external.upscan.{InProgress, Ready, UploadDetails, UpscanDetails}
@@ -30,6 +32,16 @@ import java.time.LocalDateTime
 import scala.concurrent.Future
 
 class SupportingDocumentUploadControllerISpec extends ControllerISpec {
+
+  override def beforeEach(): Unit = {
+    super.beforeEach()
+    enable(VrsNewAttachmentJourney)
+  }
+
+  override def afterEach(): Unit = {
+    super.afterEach()
+    disable(VrsNewAttachmentJourney)
+  }
 
   val url: String = routes.SupportingDocumentUploadController.show.url
 
@@ -163,6 +175,22 @@ class SupportingDocumentUploadControllerISpec extends ControllerISpec {
         res.status mustBe SEE_OTHER
         res.header(HeaderNames.LOCATION) mustBe Some(controllers.attachments.routes.AttachmentMethodController.show.url)
       }
+    }
+  }
+
+  "when VrsNewAttachmentJourney is disabled" must {
+    "redirect GET to the task list without calling /vatreg or /upscan" in new Setup {
+      disable(VrsNewAttachmentJourney)
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+      given()
+        .user.isAuthorised()
+
+      val res: WSResponse = await(buildClient(url).get())
+
+      res.status mustBe SEE_OTHER
+      res.header("Location") mustBe Some(controllers.routes.TaskListController.show.url)
+      WireMock.verify(0, WireMock.anyRequestedFor(WireMock.urlMatching("/vatreg/.*")))
+      WireMock.verify(0, WireMock.anyRequestedFor(WireMock.urlMatching("/upscan/.*")))
     }
   }
 }

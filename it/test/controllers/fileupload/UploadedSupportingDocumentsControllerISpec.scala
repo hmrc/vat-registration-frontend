@@ -16,7 +16,9 @@
 
 package controllers.fileupload
 
+import com.github.tomakehurst.wiremock.client.WireMock
 import controllers.fileupload.SupportingDocumentUploadController.maxSupportingDocuments
+import featuretoggle.FeatureSwitch.VrsNewAttachmentJourney
 import itutil.ControllerISpec
 import models.api.{LandPropertyOtherDocs, VAT5L}
 import models.external.upscan.{FileStatus, InProgress, Ready, UploadDetails, UpscanDetails}
@@ -28,6 +30,16 @@ import play.api.test.Helpers._
 import java.time.LocalDateTime
 
 class UploadedSupportingDocumentsControllerISpec extends ControllerISpec {
+
+  override def beforeEach(): Unit = {
+    super.beforeEach()
+    enable(VrsNewAttachmentJourney)
+  }
+
+  override def afterEach(): Unit = {
+    super.afterEach()
+    disable(VrsNewAttachmentJourney)
+  }
 
   val url: String = routes.UploadedSupportingDocumentsController.show.url
 
@@ -149,6 +161,36 @@ class UploadedSupportingDocumentsControllerISpec extends ControllerISpec {
 
       res.status mustBe SEE_OTHER
       res.header(HeaderNames.LOCATION) mustBe Some(routes.SupportingDocumentUploadController.show.url)
+    }
+  }
+
+  "when VrsNewAttachmentJourney is disabled" must {
+    "redirect GET to the task list without calling /vatreg or /upscan" in new Setup {
+      disable(VrsNewAttachmentJourney)
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+      given()
+        .user.isAuthorised()
+
+      val res: WSResponse = await(buildClient(url).get())
+
+      res.status mustBe SEE_OTHER
+      res.header("Location") mustBe Some(controllers.routes.TaskListController.show.url)
+      WireMock.verify(0, WireMock.anyRequestedFor(WireMock.urlMatching("/vatreg/.*")))
+      WireMock.verify(0, WireMock.anyRequestedFor(WireMock.urlMatching("/upscan/.*")))
+    }
+
+    "redirect POST to the task list without calling /vatreg or /upscan" in new Setup {
+      disable(VrsNewAttachmentJourney)
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+      given()
+        .user.isAuthorised()
+
+      val res: WSResponse = await(buildClient(url).post(Map("value" -> "true")))
+
+      res.status mustBe SEE_OTHER
+      res.header("Location") mustBe Some(controllers.routes.TaskListController.show.url)
+      WireMock.verify(0, WireMock.anyRequestedFor(WireMock.urlMatching("/vatreg/.*")))
+      WireMock.verify(0, WireMock.anyRequestedFor(WireMock.urlMatching("/upscan/.*")))
     }
   }
 }

@@ -39,9 +39,9 @@ class UploadedSupportingDocumentsController @Inject()(view: UploadedSupportingDo
                                                      )(implicit appConfig: FrontendAppConfig,
                                                        val executionContext: ExecutionContext,
                                                        baseControllerComponents: BaseControllerComponents)
-  extends BaseController with SessionProfile {
+  extends BaseController with SessionProfile with NewAttachmentJourneyGuard {
 
-  val show: Action[AnyContent] = isAuthenticatedWithProfile { implicit request =>
+  val show: Action[AnyContent] = onNewAttachmentJourney { implicit request =>
     implicit profile =>
       upscanService.fetchAllUpscanDetails(profile.registrationId).map { upscanDetails =>
         val documents = uploadedSupportingDocuments(upscanDetails)
@@ -53,7 +53,7 @@ class UploadedSupportingDocumentsController @Inject()(view: UploadedSupportingDo
       }
   }
 
-  val submit: Action[AnyContent] = isAuthenticatedWithProfile { implicit request =>
+  val submit: Action[AnyContent] = onNewAttachmentJourney { implicit request =>
     implicit profile =>
       upscanService.fetchAllUpscanDetails(profile.registrationId).map { upscanDetails =>
         val documents = uploadedSupportingDocuments(upscanDetails)

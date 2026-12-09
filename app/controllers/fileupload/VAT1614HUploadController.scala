@@ -36,21 +36,18 @@ class VAT1614HUploadController @Inject()(view: VAT1614HUpload,
                                           )(implicit appConfig: FrontendAppConfig,
                                             val executionContext: ExecutionContext,
                                             baseControllerComponents: BaseControllerComponents)
-  extends BaseController with SessionProfile {
+  extends BaseController with SessionProfile with NewAttachmentJourneyGuard {
 
-  val show: Action[AnyContent] = isAuthenticatedWithProfile { implicit request =>
+  val show: Action[AnyContent] = onNewAttachmentJourney { implicit request =>
     implicit profile =>
       attachmentsService.getAttachmentDetails(profile.registrationId).flatMap {
         case Some(Attachments(Some(Upload), _, Some(true), _, _)) =>
-          for {
-            _ <- upscanService.deleteUpscanDetailsByType(profile.registrationId, Attachment1614h)
-            upscanResponse <- upscanService.initiateUpscan(
-              profile.registrationId,
-              Attachment1614h,
-              errorRedirectUrl = routes.VAT1614HUploadController.show.url,
-              successRedirectUrl = routes.UploadingVat5LDocumentController.show.url
-            )
-          } yield {
+          upscanService.initiateUpscan(
+            profile.registrationId,
+            Attachment1614h,
+            errorRedirectUrl = routes.VAT1614HUploadController.show.url,
+            successRedirectUrl = routes.UploadingVat5LDocumentController.show.url
+          ).map { upscanResponse =>
             val optErrorCode = request.queryString.get("errorCode").flatMap(_.headOption)
             Ok(view(upscanResponse, optErrorCode)).addingToSession("reference" -> upscanResponse.reference)
           }

@@ -69,7 +69,7 @@ class SupportingDocumentUploadViewSpec extends VatRegViewSpec {
     }
 
     "have the drop zone file upload with the correct text" in new ViewSetup {
-      val dropZone = doc.select("main .govuk-drop-zone[data-module=govuk-file-upload]")
+      val dropZone = doc.select("main .govuk-file-upload-wrapper[data-module=govuk-file-upload]")
 
       dropZone.size mustBe 1
       dropZone.attr("data-i18n.choose-files-button") mustBe "Choose file"

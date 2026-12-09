@@ -40,9 +40,9 @@ class UploadedVat5LDocumentsController @Inject()(view: UploadedVat5LDocuments,
                                                 )(implicit appConfig: FrontendAppConfig,
                                                   val executionContext: ExecutionContext,
                                                   baseControllerComponents: BaseControllerComponents)
-  extends BaseController with SessionProfile {
+  extends BaseController with SessionProfile with NewAttachmentJourneyGuard {
 
-  val show: Action[AnyContent] = isAuthenticatedWithProfile { implicit request =>
+  val show: Action[AnyContent] = onNewAttachmentJourney { implicit request =>
     implicit profile =>
       for {
         upscanResponse <- upscanService.fetchAllUpscanDetails(profile.registrationId)
@@ -58,7 +58,7 @@ class UploadedVat5LDocumentsController @Inject()(view: UploadedVat5LDocuments,
       }
   }
 
-  val continue: Action[AnyContent] = isAuthenticatedWithProfile { implicit request =>
+  val continue: Action[AnyContent] = onNewAttachmentJourney { implicit request =>
     implicit profile =>
       Future.successful(Redirect(routes.UploadSummaryController.show))
   }

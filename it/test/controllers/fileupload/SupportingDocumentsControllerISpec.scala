@@ -16,6 +16,8 @@
 
 package controllers.fileupload
 
+import com.github.tomakehurst.wiremock.client.WireMock
+import featuretoggle.FeatureSwitch.VrsNewAttachmentJourney
 import itutil.ControllerISpec
 import models.api.{Attachments, LandPropertyOtherDocs, VAT5L}
 import models.external.upscan.{Ready, UpscanDetails}
@@ -25,6 +27,16 @@ import play.api.test.Helpers._
 import play.mvc.Http.HeaderNames
 
 class SupportingDocumentsControllerISpec extends ControllerISpec {
+
+  override def beforeEach(): Unit = {
+    super.beforeEach()
+    enable(VrsNewAttachmentJourney)
+  }
+
+  override def afterEach(): Unit = {
+    super.afterEach()
+    disable(VrsNewAttachmentJourney)
+  }
 
   val url: String = routes.SupportingDocumentsController.show.url
 
@@ -123,4 +135,33 @@ class SupportingDocumentsControllerISpec extends ControllerISpec {
     }
   }
 
+  "when VrsNewAttachmentJourney is disabled" must {
+    "redirect GET to the task list without calling /vatreg or /upscan" in new Setup {
+      disable(VrsNewAttachmentJourney)
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+      given()
+        .user.isAuthorised()
+
+      val res: WSResponse = await(buildClient(url).get())
+
+      res.status mustBe SEE_OTHER
+      res.header("Location") mustBe Some(controllers.routes.TaskListController.show.url)
+      WireMock.verify(0, WireMock.anyRequestedFor(WireMock.urlMatching("/vatreg/.*")))
+      WireMock.verify(0, WireMock.anyRequestedFor(WireMock.urlMatching("/upscan/.*")))
+    }
+
+    "redirect POST to the task list without calling /vatreg or /upscan" in new Setup {
+      disable(VrsNewAttachmentJourney)
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+      given()
+        .user.isAuthorised()
+
+      val res: WSResponse = await(buildClient(url).post(Map("value" -> "true")))
+
+      res.status mustBe SEE_OTHER
+      res.header("Location") mustBe Some(controllers.routes.TaskListController.show.url)
+      WireMock.verify(0, WireMock.anyRequestedFor(WireMock.urlMatching("/vatreg/.*")))
+      WireMock.verify(0, WireMock.anyRequestedFor(WireMock.urlMatching("/upscan/.*")))
+    }
+  }
 }

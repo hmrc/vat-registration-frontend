@@ -38,9 +38,9 @@ class SupportingDocumentUploadController @Inject()(view: SupportingDocumentUploa
                                                   )(implicit appConfig: FrontendAppConfig,
                                                     val executionContext: ExecutionContext,
                                                     baseControllerComponents: BaseControllerComponents)
-  extends BaseController with SessionProfile {
+  extends BaseController with SessionProfile with NewAttachmentJourneyGuard {
 
-  val show: Action[AnyContent] = isAuthenticatedWithProfile { implicit request =>
+  val show: Action[AnyContent] = onNewAttachmentJourney { implicit request =>
     implicit profile =>
       attachmentsService.getAttachmentDetails(profile.registrationId).flatMap {
         case Some(Attachments(Some(Upload), _, _, Some(true), _)) =>

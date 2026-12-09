@@ -6,7 +6,7 @@
 
     submitButton.style.display = 'none'
     function goToErrorPage() {
-        window.location.href = "/register-for-vat/file-upload/problem-with-selected-file";
+        window.location.href = "/register-for-vat/uploaded-vat5l-documents";
     }
 
     function refresh() {

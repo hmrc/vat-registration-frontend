@@ -18,12 +18,14 @@ package controllers.fileupload
 
 import config.{BaseControllerComponents, FrontendAppConfig}
 import controllers.BaseController
+import controllers.fileupload.UploadedVat5LDocumentsController.vat5LAttachmentTypes
 import forms.RemoveUploadedDocumentForm
-import models.external.upscan.UpscanDetails
-import play.api.mvc.{Action, AnyContent}
+import models.CurrentProfile
+import models.api.AttachmentType
+import play.api.mvc.{Action, AnyContent, Request, Result}
 import services.{SessionProfile, SessionService, UpscanService}
 import uk.gov.hmrc.auth.core.AuthConnector
-import uk.gov.hmrc.http.InternalServerException
+import uk.gov.hmrc.http.NotFoundException
 import views.html.fileupload.RemoveVat5LDocument
 
 import javax.inject.{Inject, Singleton}
@@ -34,53 +36,49 @@ class RemoveVat5LDocumentController @Inject()(val authConnector: AuthConnector,
                                               val sessionService: SessionService,
                                               upscanService: UpscanService,
                                               view: RemoveVat5LDocument)
-                                             (implicit appConfig: FrontendAppConfig,
+                                            (implicit appConfig: FrontendAppConfig,
                                               val executionContext: ExecutionContext,
                                               baseControllerComponents: BaseControllerComponents)
-  extends BaseController with SessionProfile {
+  extends BaseController with SessionProfile with NewAttachmentJourneyGuard {
 
-  def show(reference: String): Action[AnyContent] = isAuthenticatedWithProfile {
+  private val removableTypes: Set[AttachmentType] = vat5LAttachmentTypes.toSet
+
+  def show(reference: String): Action[AnyContent] = onNewAttachmentJourney {
     implicit request =>
       implicit profile =>
-        upscanService.fetchUpscanFileDetails(profile.registrationId, reference).flatMap {
-          upscanDetails: UpscanDetails =>
-            upscanDetails.uploadDetails match {
-              case Some(uploadDetails) =>
-                Future.successful(
-                  Ok(view(
-                    RemoveUploadedDocumentForm(uploadDetails.fileName).form, upscanDetails.reference, uploadDetails.fileName
-                  ))
-                )
-              case None =>
-                throw new InternalServerException("Invalid document reference for remove uploaded document page")
-            }
-        }.recover {
-          case _ => Redirect(routes.UploadedVat5LDocumentsController.show)
+        withRemovableDocument(reference) { fileName =>
+          Future.successful(Ok(view(RemoveUploadedDocumentForm(fileName).form, reference, fileName)))
         }
   }
 
-  def submit(reference: String): Action[AnyContent] = isAuthenticatedWithProfile {
+  def submit(reference: String): Action[AnyContent] = onNewAttachmentJourney {
     implicit request =>
       implicit profile =>
-        upscanService.fetchUpscanFileDetails(profile.registrationId, reference).flatMap {
-          upscanDetails: UpscanDetails =>
-            upscanDetails.uploadDetails match {
-              case Some(uploadDetails) =>
-                RemoveUploadedDocumentForm(uploadDetails.fileName).form.bindFromRequest().fold(
-                  errors => Future.successful(BadRequest(view(errors, reference, uploadDetails.fileName))),
-                  success => {
-                    if (success) {
-                      for {
-                        _ <- upscanService.deleteUpscanDetails(profile.registrationId, reference)
-                      } yield Redirect(routes.UploadedVat5LDocumentsController.show)
-                    } else {
-                      Future.successful(Redirect(routes.UploadedVat5LDocumentsController.show))
-                    }
-                  }
-                )
-              case None =>
-                throw new InternalServerException("Invalid document reference for remove uploaded document page")
-            }
+        withRemovableDocument(reference) { fileName =>
+          RemoveUploadedDocumentForm(fileName).form.bindFromRequest().fold(
+            errors => Future.successful(BadRequest(view(errors, reference, fileName))),
+            remove =>
+              if (remove) {
+                upscanService.deleteUpscanDetails(profile.registrationId, reference).map(_ => redirectToList)
+              } else {
+                Future.successful(redirectToList)
+              }
+          )
         }
   }
+
+  private def redirectToList: Result = Redirect(routes.UploadedVat5LDocumentsController.show)
+
+  private def withRemovableDocument(reference: String)(withFileName: String => Future[Result])
+                                   (implicit request: Request[AnyContent], profile: CurrentProfile): Future[Result] =
+    upscanService.fetchUpscanFileDetails(profile.registrationId, reference)
+      .map(Option(_))
+      .recover { case _: NotFoundException => None }
+      .flatMap { upscanDetails =>
+        val fileName = for {
+          details <- upscanDetails if removableTypes.contains(details.attachmentType)
+          uploadDetails <- details.uploadDetails
+        } yield uploadDetails.fileName
+        fileName.fold(Future.successful(redirectToList))(withFileName)
+      }
 }

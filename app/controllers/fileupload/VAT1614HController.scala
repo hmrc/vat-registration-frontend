@@ -38,9 +38,9 @@ class VAT1614HController @Inject()(val authConnector: AuthConnector,
                                      )(implicit appConfig: FrontendAppConfig,
                                        val executionContext: ExecutionContext,
                                        baseControllerComponents: BaseControllerComponents)
-  extends BaseController with SessionProfile {
+  extends BaseController with SessionProfile with NewAttachmentJourneyGuard {
 
-  val show: Action[AnyContent] = isAuthenticatedWithProfile {
+  val show: Action[AnyContent] = onNewAttachmentJourney {
     implicit request =>
       implicit profile =>
         attachmentsService.getAttachmentDetails(profile.registrationId).map { attachmentDetails =>
@@ -51,7 +51,7 @@ class VAT1614HController @Inject()(val authConnector: AuthConnector,
         }
   }
 
-  val submit: Action[AnyContent] = isAuthenticatedWithProfile {
+  val submit: Action[AnyContent] = onNewAttachmentJourney {
     implicit request =>
       implicit profile =>
         VAT1614HForm.form.bindFromRequest().fold(
