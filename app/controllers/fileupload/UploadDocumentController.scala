@@ -68,7 +68,7 @@ class UploadDocumentController @Inject()(view: UploadDocument,
                 case ExtraIdentityEvidence | ExtraTransactorIdentityEvidence if isEnabled(VrsNewAttachmentJourney) =>
                   val uploadedCount = extraIdentityEvidenceRequired - incompleteAttachments.count(_ == attachmentType)
                   uploadDocumentHint.identityEvidencePerson(attachmentType).map { optPerson =>
-                    viewIdentityEvidence(upscanResponse, optPerson.map(_.fullName), uploadedCount, optErrorCode)
+                    viewIdentityEvidence(Some(upscanResponse), optPerson.map(_.fullName), uploadedCount, Seq.empty, optErrorCode)
                   }
                 case _ =>
                   uploadDocumentHint.build(attachmentType).map { hintHtml =>

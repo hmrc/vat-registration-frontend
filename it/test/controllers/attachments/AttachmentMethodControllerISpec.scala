@@ -16,19 +16,34 @@
 
 package controllers.attachments
 
+import com.github.tomakehurst.wiremock.client.WireMock._
+import com.github.tomakehurst.wiremock.verification.LoggedRequest
 import featuretoggle.FeatureSwitch.VrsNewAttachmentJourney
 import itutil.ControllerISpec
+import models.ApiKey
 import models.api._
-import models.external.upscan.{InProgress, UpscanDetails}
+import models.external.upscan.{Failed, InProgress, Ready, UpscanDetails}
 import org.jsoup.Jsoup
 import play.api.http.HeaderNames
+import play.api.libs.json.Json
 import play.api.libs.ws.WSResponse
 import play.api.test.Helpers._
+
+import scala.jdk.CollectionConverters._
 
 class AttachmentMethodControllerISpec extends ControllerISpec {
 
   val url = "/attachment-method"
   val fullAttachmentList: Attachments = Attachments(Some(Post))
+  val attachmentsSectionUrl = s"/vatreg/registrations/1/sections/${ApiKey[Attachments]}"
+  val upscanDetailsUrl = "/vatreg/1/upscan-file-details"
+
+  def verifyPuts(count: Int): Unit = verify(count, putRequestedFor(urlPathEqualTo(attachmentsSectionUrl)))
+  def verifyDeletes(count: Int): Unit = verify(count, deleteRequestedFor(urlPathEqualTo(upscanDetailsUrl)))
+  def verifyUpscanFetches(count: Int): Unit = verify(count, getRequestedFor(urlPathEqualTo(upscanDetailsUrl)))
+  def putMethods(): List[String] =
+    findAll(putRequestedFor(urlPathEqualTo(attachmentsSectionUrl))).asScala.toList
+      .map((r: LoggedRequest) => (Json.parse(r.getBodyAsString) \ "method").as[String])
 
   override def afterEach(): Unit = {
     super.afterEach()
@@ -83,77 +98,209 @@ class AttachmentMethodControllerISpec extends ControllerISpec {
   }
 
   "POST /register-for-vat/attachment-method" when {
-    "Upload is selected" must {
-      "store the answer and redirect to the next page" in new Setup {
+    "the new journey is on and Post is selected" must {
+      "redirect to postal confirmation and store nothing when there are no upscan records (M1)" in new Setup {
+        enable(VrsNewAttachmentJourney)
+        given().user.isAuthorised().upscanApi.fetchAllUpscanDetails(List())
+        insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+        val res: WSResponse = await(buildClient(url).post(Map("value" -> "3")))
+
+        res.status mustBe SEE_OTHER
+        res.header(HeaderNames.LOCATION) mustBe Some(routes.PostalConfirmationController.show.url)
+        verifyPuts(0)
+        verifyDeletes(0)
+        verifyUpscanFetches(1)
+      }
+
+      "redirect to the warning page and store nothing when a record is in progress (M2)" in new Setup {
+        enable(VrsNewAttachmentJourney)
+        given().user.isAuthorised().upscanApi.fetchAllUpscanDetails(List(UpscanDetails(VAT51, "ref", None, InProgress, None)))
+        insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+        val res: WSResponse = await(buildClient(url).post(Map("value" -> "3")))
+
+        res.status mustBe SEE_OTHER
+        res.header(HeaderNames.LOCATION) mustBe Some(routes.PostDocumentsChangeController.show.url)
+        verifyPuts(0)
+        verifyDeletes(0)
+      }
+
+      "redirect to the warning page and store nothing when a record is ready (M3)" in new Setup {
+        enable(VrsNewAttachmentJourney)
+        given().user.isAuthorised().upscanApi.fetchAllUpscanDetails(List(UpscanDetails(VAT51, "ref", None, Ready, None)))
+        insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+        val res: WSResponse = await(buildClient(url).post(Map("value" -> "3")))
+
+        res.status mustBe SEE_OTHER
+        res.header(HeaderNames.LOCATION) mustBe Some(routes.PostDocumentsChangeController.show.url)
+        verifyPuts(0)
+        verifyDeletes(0)
+      }
+
+      "redirect to the warning page and store nothing when a record has failed (M4)" in new Setup {
+        enable(VrsNewAttachmentJourney)
+        given().user.isAuthorised().upscanApi.fetchAllUpscanDetails(List(UpscanDetails(VAT51, "ref", None, Failed, None)))
+        insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+        val res: WSResponse = await(buildClient(url).post(Map("value" -> "3")))
+
+        res.status mustBe SEE_OTHER
+        res.header(HeaderNames.LOCATION) mustBe Some(routes.PostDocumentsChangeController.show.url)
+        verifyPuts(0)
+        verifyDeletes(0)
+      }
+
+      "redirect to the warning page and store nothing when records are of mixed status (M5)" in new Setup {
+        enable(VrsNewAttachmentJourney)
+        given().user.isAuthorised().upscanApi.fetchAllUpscanDetails(List(
+          UpscanDetails(VAT51, "ref1", None, InProgress, None),
+          UpscanDetails(VAT51, "ref2", None, Ready, None),
+          UpscanDetails(VAT51, "ref3", None, Failed, None)
+        ))
+        insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+        val res: WSResponse = await(buildClient(url).post(Map("value" -> "3")))
+
+        res.status mustBe SEE_OTHER
+        res.header(HeaderNames.LOCATION) mustBe Some(routes.PostDocumentsChangeController.show.url)
+        verifyPuts(0)
+        verifyDeletes(0)
+      }
+
+      "return 500 and store nothing when the upscan lookup fails (M6)" in new Setup {
+        enable(VrsNewAttachmentJourney)
+        given().user.isAuthorised().upscanApi.fetchAllUpscanDetailsFails(INTERNAL_SERVER_ERROR)
+        insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+        val res: WSResponse = await(buildClient(url).post(Map("value" -> "3")))
+
+        res.status mustBe INTERNAL_SERVER_ERROR
+        verifyPuts(0)
+      }
+    }
+
+    "the new journey is on and Upload is selected" must {
+      "store Upload once, delete nothing and redirect to the upload summary (M7)" in new Setup {
         enable(VrsNewAttachmentJourney)
         given()
           .user.isAuthorised()
           .registrationApi.replaceSection[Attachments](Attachments(Some(Upload)))
           .upscanApi.deleteAttachments()
-
         insertCurrentProfileIntoDb(currentProfile, sessionString)
 
-        val res: WSResponse = await(buildClient(url).post(Map(
-          "value" -> "2"
-        )))
+        val res: WSResponse = await(buildClient(url).post(Map("value" -> "2")))
 
         res.status mustBe SEE_OTHER
         res.header(HeaderNames.LOCATION) mustBe Some(controllers.fileupload.routes.UploadSummaryController.show.url)
+        verifyPuts(1)
+        putMethods() mustBe List(AttachmentMethod.map(Upload))
+        verifyDeletes(0)
+        verifyUpscanFetches(0)
       }
-    }
-    "Post is selected" when {
-      "no upscan details are present" must {
-      "store the answer and redirect to the next page" in new Setup {
+
+      "return 500 when storing Upload fails (M8)" in new Setup {
         enable(VrsNewAttachmentJourney)
         given()
           .user.isAuthorised()
+          .registrationApi.getSection[Attachments](Some(Attachments(None)))
+          .registrationApi.replaceSectionFails[Attachments]()
+        insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+        val res: WSResponse = await(buildClient(url).post(Map("value" -> "2")))
+
+        res.status mustBe INTERNAL_SERVER_ERROR
+      }
+    }
+
+    "the new journey is off" must {
+      "store Post once and redirect to the post documents page without calling upscan (M9)" in new Setup {
+        disable(VrsNewAttachmentJourney)
+        given()
+          .user.isAuthorised()
           .registrationApi.replaceSection[Attachments](Attachments(Some(Post)))
+          .upscanApi.fetchAllUpscanDetails(List(UpscanDetails(VAT51, "ref", None, InProgress, None)))
+        insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+        val res: WSResponse = await(buildClient(url).post(Map("value" -> "3")))
+
+        res.status mustBe SEE_OTHER
+        res.header(HeaderNames.LOCATION) mustBe Some(routes.DocumentsPostController.show.url)
+        verifyPuts(1)
+        putMethods() mustBe List(AttachmentMethod.map(Post))
+        verifyUpscanFetches(0)
+        verifyDeletes(0)
+      }
+
+      "store Upload once, delete the uploads once and redirect to the old upload page (M10)" in new Setup {
+        disable(VrsNewAttachmentJourney)
         given()
           .user.isAuthorised()
           .registrationApi.replaceSection[Attachments](Attachments(Some(Upload)))
-          .upscanApi.fetchAllUpscanDetails(List())
+          .upscanApi.deleteAttachments()
         insertCurrentProfileIntoDb(currentProfile, sessionString)
 
-        val res: WSResponse = await(buildClient(url).post(Map(
-          "value" -> "3"
-        )))
+        val res: WSResponse = await(buildClient(url).post(Map("value" -> "2")))
 
         res.status mustBe SEE_OTHER
-        res.header(HeaderNames.LOCATION) mustBe Some(routes.PostalConfirmationController.show.url)
+        res.header(HeaderNames.LOCATION) mustBe Some(controllers.fileupload.routes.UploadDocumentController.show.url)
+        verifyPuts(1)
+        putMethods() mustBe List(AttachmentMethod.map(Upload))
+        verifyDeletes(1)
+        verifyUpscanFetches(0)
       }
-    }
-      "upscan is in progress" must {
-        "Redirect to the error page" in new Setup {
-          enable(VrsNewAttachmentJourney)
-          given()
-            .user.isAuthorised()
-            .registrationApi.replaceSection[Attachments](Attachments(Some(Post)))
-          given()
-            .user.isAuthorised()
-            .registrationApi.replaceSection[Attachments](Attachments(Some(Upload)))
-            .upscanApi.fetchAllUpscanDetails(List(UpscanDetails(VAT51, "ref", None, InProgress, None)))
-          insertCurrentProfileIntoDb(currentProfile, sessionString)
 
-          val res: WSResponse = await(buildClient(url).post(Map(
-            "value" -> "3"
-          )))
-
-          res.status mustBe SEE_OTHER
-          res.header(HeaderNames.LOCATION) mustBe Some(routes.DocumentsPostErrorController.show.url)
-        }
-      }
-  }
-    "nothing is selected" must {
-      "return BAD_REQUEST" in new Setup {
+      "return 500 when storing Post fails (M11)" in new Setup {
+        disable(VrsNewAttachmentJourney)
         given()
           .user.isAuthorised()
+          .registrationApi.getSection[Attachments](Some(Attachments(None)))
+          .registrationApi.replaceSectionFails[Attachments]()
+        insertCurrentProfileIntoDb(currentProfile, sessionString)
 
+        val res: WSResponse = await(buildClient(url).post(Map("value" -> "3")))
+
+        res.status mustBe INTERNAL_SERVER_ERROR
+        verifyUpscanFetches(0)
+      }
+    }
+
+    "nothing is selected" must {
+      "return BAD_REQUEST and call nothing with the new journey on (M12)" in new Setup {
+        enable(VrsNewAttachmentJourney)
+        given().user.isAuthorised()
         insertCurrentProfileIntoDb(currentProfile, sessionString)
 
         val res: WSResponse = await(buildClient(url).post(""))
 
         res.status mustBe BAD_REQUEST
+        verifyPuts(0)
+        verifyUpscanFetches(0)
       }
+
+      "return BAD_REQUEST and call nothing with the new journey off (M12)" in new Setup {
+        disable(VrsNewAttachmentJourney)
+        given().user.isAuthorised()
+        insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+        val res: WSResponse = await(buildClient(url).post(""))
+
+        res.status mustBe BAD_REQUEST
+        verifyPuts(0)
+        verifyUpscanFetches(0)
+      }
+    }
+  }
+
+  "GET /register-for-vat/post-documents-error" must {
+    "return NOT_FOUND because the route no longer exists (E1)" in new Setup {
+      given().user.isAuthorised()
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient("/post-documents-error").get())
+
+      res.status mustBe NOT_FOUND
     }
   }
 

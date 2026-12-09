@@ -29,14 +29,16 @@ import scala.concurrent.{ExecutionContext, Future}
 
 @Singleton
 class SummaryService @Inject()(vatRegistrationService: VatRegistrationService,
-                               summaryCheckYourAnswersBuilder: SummaryCheckYourAnswersBuilder
+                               summaryCheckYourAnswersBuilder: SummaryCheckYourAnswersBuilder,
+                               additionalDocumentsSummaryService: AdditionalDocumentsSummaryService
                               )(implicit ec: ExecutionContext) {
 
   def getSummaryData(implicit hc: HeaderCarrier, profile: CurrentProfile, messages: Messages, frontendAppConfig: FrontendAppConfig, request: Request[_]): Future[Accordion] = {
     for {
       vatScheme <- vatRegistrationService.getVatScheme
       accordion = summaryCheckYourAnswersBuilder.generateSummaryAccordion(vatScheme)(messages, frontendAppConfig, request)
-    } yield accordion
+      additionalDocuments <- additionalDocumentsSummaryService.getSection(vatScheme)
+    } yield accordion.copy(items = accordion.items ++ additionalDocuments.toSeq)
   }
 
 }

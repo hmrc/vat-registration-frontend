@@ -21,11 +21,13 @@ import org.jsoup.nodes.Document
 import views.VatRegViewSpec
 import views.html.attachments.Vat2DocumentsPost
 
+import scala.jdk.CollectionConverters._
+
 class Vat2DocumentsPostViewSpec extends VatRegViewSpec {
 
   val view: Vat2DocumentsPost = app.injector.instanceOf[Vat2DocumentsPost]
 
-  val doc: Document = Jsoup.parse(view().body)
+  val doc: Document = Jsoup.parse(view(Nil).body)
 
   object ExpectedContent {
 
@@ -93,6 +95,37 @@ class Vat2DocumentsPostViewSpec extends VatRegViewSpec {
 
     "display the Continue button" in {
       doc.select(".govuk-button").text() mustBe "Continue"
+    }
+  }
+
+  "Vat2DocumentsPost view for people who need to send identity documents" should {
+    val namedDoc: Document = Jsoup.parse(view(List("Joanne Bloggs", "Sam <b>Taylor</b>")).body)
+    val firstListItems: List[String] = namedDoc.select("main ul.govuk-list--bullet").asScala.toList
+      .take(1).flatMap(_.select("li").eachText().asScala.toList)
+
+    "name each person on their own proof of identity and identity evidence lines, in order" in {
+      firstListItems.filter(_.contains("identity")) mustBe List(
+        "Joanne Bloggs’s proof of identity",
+        "Joanne Bloggs’s identity evidence",
+        "Sam <b>Taylor</b>’s proof of identity",
+        "Sam <b>Taylor</b>’s identity evidence"
+      )
+    }
+
+    "escape the names" in {
+      namedDoc.select("main ul.govuk-list--bullet b").size mustBe 0
+    }
+
+    "not show the unnamed identity lines" in {
+      firstListItems.filter(_.toLowerCase.contains("your")) mustBe Nil
+    }
+  }
+
+  "Vat2DocumentsPost view when no names are given" should {
+    "show the unnamed identity lines" in {
+      val unnamedItems: List[String] = Jsoup.parse(view(Nil).body).select("main ul.govuk-list--bullet").asScala.toList
+        .take(1).flatMap(_.select("li").eachText().asScala.toList)
+      unnamedItems.filter(_.toLowerCase.contains("your")) mustBe List("Your proof of identity", "Your identity evidence")
     }
   }
 }

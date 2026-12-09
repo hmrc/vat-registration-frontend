@@ -16,13 +16,14 @@
 
 package views.fileupload
 
-import models.external.upscan.UpscanResponse
+import models.external.upscan.{Ready, UploadDetails, UpscanDetails, UpscanResponse}
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import play.twirl.api.Html
 import views.VatRegViewSpec
 import views.html.fileupload.UploadIdentityEvidence
 
+import java.time.LocalDateTime
 import scala.jdk.CollectionConverters._
 
 class UploadIdentityEvidenceViewSpec extends VatRegViewSpec {
@@ -31,6 +32,33 @@ class UploadIdentityEvidenceViewSpec extends VatRegViewSpec {
   val testReference = "testReference"
   val testHref = "testHref"
   val testUpscanResponse: UpscanResponse = UpscanResponse(testReference, testHref, Map("testField1" -> "test1", "testField2" -> "test2"))
+
+  def readyFile(reference: String, fileName: String): UpscanDetails =
+    UpscanDetails(
+      attachmentType = models.api.ExtraIdentityEvidence,
+      reference = reference,
+      fileStatus = Ready,
+      uploadDetails = Some(UploadDetails(fileName, "application/pdf", LocalDateTime.of(2026, 1, 1, 0, 0), "checksum", 1))
+    )
+
+  case class RenderedFile(fileName: String, itemLabel: String, tag: String, removeHref: String, removeText: String, removeHiddenText: String)
+
+  def renderedFiles(doc: Document): List[RenderedFile] =
+    doc.select("#uploaded-files .govuk-summary-list__row").asScala.toList.map { row =>
+      val values = row.select("dd.govuk-summary-list__value").asScala.toList
+      RenderedFile(
+        fileName = row.select("dt.govuk-summary-list__key").text,
+        itemLabel = values.headOption.map(_.text).getOrElse(""),
+        tag = row.select("strong.govuk-tag").text,
+        removeHref = row.select("dd.govuk-summary-list__actions a").attr("href"),
+        removeText = row.select("dd.govuk-summary-list__actions a").asScala.toList.map(_.ownText).mkString,
+        removeHiddenText = row.select("dd.govuk-summary-list__actions .govuk-visually-hidden").text
+      )
+    }
+
+  val firstFile: UpscanDetails = readyFile("first-file-ref", "first-utility-bill.pdf")
+  val secondFile: UpscanDetails = readyFile("second-file-ref", "second-bank-statement.pdf")
+  val thirdFile: UpscanDetails = readyFile("third-file-ref", "third-lease.pdf")
 
   object ExpectedContent {
     val testName = "Test Name"
@@ -61,7 +89,7 @@ class UploadIdentityEvidenceViewSpec extends VatRegViewSpec {
   }
 
   "The Upload Identity Evidence Page with a name and no files uploaded" must {
-    lazy val view: Html = uploadIdentityEvidencePage(testUpscanResponse, Some(ExpectedContent.testName), 0, None)
+    lazy val view: Html = uploadIdentityEvidencePage(Some(testUpscanResponse), Some(ExpectedContent.testName), 0, Nil, None)
     implicit val doc: Document = Jsoup.parse(view.body)
 
     "have a back link" in new ViewSetup {
@@ -144,7 +172,7 @@ class UploadIdentityEvidenceViewSpec extends VatRegViewSpec {
   }
 
   "The Upload Identity Evidence Page with one file already uploaded" must {
-    lazy val view: Html = uploadIdentityEvidencePage(testUpscanResponse, Some(ExpectedContent.testName), 1, None)
+    lazy val view: Html = uploadIdentityEvidencePage(Some(testUpscanResponse), Some(ExpectedContent.testName), 1, Nil, None)
     implicit val doc: Document = Jsoup.parse(view.body)
 
     "show one of two files uploaded" in new ViewSetup {
@@ -157,7 +185,7 @@ class UploadIdentityEvidenceViewSpec extends VatRegViewSpec {
   }
 
   "The Upload Identity Evidence Page without a name" must {
-    lazy val view: Html = uploadIdentityEvidencePage(testUpscanResponse, None, 0, None)
+    lazy val view: Html = uploadIdentityEvidencePage(Some(testUpscanResponse), None, 0, Nil, None)
     implicit val doc: Document = Jsoup.parse(view.body)
 
     "fall back to the generic heading" in new ViewSetup {
@@ -171,7 +199,7 @@ class UploadIdentityEvidenceViewSpec extends VatRegViewSpec {
 
   "The Upload Identity Evidence Page with a name containing HTML" must {
     val unsafeName = "<script>alert(1)</script> O’Neil"
-    lazy val view: Html = uploadIdentityEvidencePage(testUpscanResponse, Some(unsafeName), 0, None)
+    lazy val view: Html = uploadIdentityEvidencePage(Some(testUpscanResponse), Some(unsafeName), 0, Nil, None)
     implicit val doc: Document = Jsoup.parse(view.body)
 
     "show the name as text in the heading" in new ViewSetup {
@@ -186,7 +214,7 @@ class UploadIdentityEvidenceViewSpec extends VatRegViewSpec {
   }
 
   "The Upload Identity Evidence Page with error response from upscan" must {
-    lazy val view: Html = uploadIdentityEvidencePage(testUpscanResponse, Some(ExpectedContent.testName), 0, Some("EntityTooLarge"))
+    lazy val view: Html = uploadIdentityEvidencePage(Some(testUpscanResponse), Some(ExpectedContent.testName), 0, Nil, Some("EntityTooLarge"))
     implicit val doc: Document = Jsoup.parse(view.body)
 
     "have a correct error message" in new ViewSetup {
@@ -199,7 +227,7 @@ class UploadIdentityEvidenceViewSpec extends VatRegViewSpec {
   }
 
   "The Upload Identity Evidence Page with an unrecognised error code from upscan" must {
-    lazy val view: Html = uploadIdentityEvidencePage(testUpscanResponse, Some(ExpectedContent.testName), 0, Some("InternalError"))
+    lazy val view: Html = uploadIdentityEvidencePage(Some(testUpscanResponse), Some(ExpectedContent.testName), 0, Nil, Some("InternalError"))
     implicit val doc: Document = Jsoup.parse(view.body)
 
     "have the generic error message" in new ViewSetup {
@@ -212,7 +240,7 @@ class UploadIdentityEvidenceViewSpec extends VatRegViewSpec {
   }
 
   "The Upload Identity Evidence Page in Welsh with one file already uploaded" must {
-    lazy val view: Html = uploadIdentityEvidencePage(testUpscanResponse, Some(ExpectedContent.testName), 1, None)(request, welshMessages, appConfig)
+    lazy val view: Html = uploadIdentityEvidencePage(Some(testUpscanResponse), Some(ExpectedContent.testName), 1, Nil, None)(request, welshMessages, appConfig)
     implicit val doc: Document = Jsoup.parse(view.body)
 
     "have the Welsh uploaded count and label for the second item of evidence" in new ViewSetup {
@@ -222,7 +250,7 @@ class UploadIdentityEvidenceViewSpec extends VatRegViewSpec {
   }
 
   "The Upload Identity Evidence Page in Welsh" must {
-    lazy val view: Html = uploadIdentityEvidencePage(testUpscanResponse, Some(ExpectedContent.testName), 0, None)(request, welshMessages, appConfig)
+    lazy val view: Html = uploadIdentityEvidencePage(Some(testUpscanResponse), Some(ExpectedContent.testName), 0, Nil, None)(request, welshMessages, appConfig)
     implicit val doc: Document = Jsoup.parse(view.body)
 
     "have the Welsh heading and title with the name" in new ViewSetup {
@@ -272,6 +300,127 @@ class UploadIdentityEvidenceViewSpec extends VatRegViewSpec {
 
     "have the correct Welsh submit button" in new ViewSetup {
       doc.submitButton mustBe Some("Yn eich blaen")
+    }
+  }
+
+  "The Upload Identity Evidence Page with one file uploaded and one to go (I3)" must {
+    lazy val view: Html = uploadIdentityEvidencePage(Some(testUpscanResponse), Some(ExpectedContent.testName), 1, Seq(firstFile), None)
+    implicit val doc: Document = Jsoup.parse(view.body)
+
+    "list the uploaded file as the first item of evidence, above the count, with an Uploaded tag and a Remove link to that reference" in new ViewSetup {
+      renderedFiles(doc) mustBe List(RenderedFile(
+        "first-utility-bill.pdf", ExpectedContent.labelFirst, "Uploaded",
+        controllers.fileupload.routes.RemoveDocumentController.show("first-file-ref").url, "Remove", "first-utility-bill.pdf"
+      ))
+      doc.select("#uploaded-files + p strong").text mustBe ExpectedContent.oneUploaded
+    }
+
+    "keep the upload form, labelled for the second item of evidence" in new ViewSetup {
+      doc.select("main input[type=file]").size mustBe 1
+      doc.select("main label.govuk-label").text() mustBe ExpectedContent.labelSecond
+      doc.select("form").attr("action") mustBe testHref
+    }
+  }
+
+  "The Upload Identity Evidence Page with no files uploaded (I4)" must {
+    lazy val view: Html = uploadIdentityEvidencePage(Some(testUpscanResponse), Some(ExpectedContent.testName), 0, Nil, None)
+    implicit val doc: Document = Jsoup.parse(view.body)
+
+    "not show a file list" in new ViewSetup {
+      doc.select("#uploaded-files").size mustBe 0
+      doc.select("main input[type=file]").size mustBe 1
+    }
+  }
+
+  "The Upload Identity Evidence Page with both files uploaded (I1)" must {
+    lazy val view: Html = uploadIdentityEvidencePage(None, Some(ExpectedContent.testName), 2, Seq(firstFile, secondFile), None)
+    implicit val doc: Document = Jsoup.parse(view.body)
+
+    "list each file with its own item label, tag and Remove link" in new ViewSetup {
+      renderedFiles(doc) mustBe List(
+        RenderedFile(
+          "first-utility-bill.pdf", ExpectedContent.labelFirst, "Uploaded",
+          controllers.fileupload.routes.RemoveDocumentController.show("first-file-ref").url, "Remove", "first-utility-bill.pdf"
+        ),
+        RenderedFile(
+          "second-bank-statement.pdf", ExpectedContent.labelSecond, "Uploaded",
+          controllers.fileupload.routes.RemoveDocumentController.show("second-file-ref").url, "Remove", "second-bank-statement.pdf"
+        )
+      )
+    }
+
+    "show the tags in green" in new ViewSetup {
+      doc.select("#uploaded-files strong.govuk-tag").asScala.toList.map(_.hasClass("govuk-tag--green")) mustBe List(true, true)
+    }
+
+    "show 2 of 2 files uploaded, keeping the heading and guidance" in new ViewSetup {
+      doc.select("p[aria-live=polite] strong").text() mustBe "2 of 2 files uploaded"
+      doc.heading mustBe Some(ExpectedContent.heading)
+      doc.para(1) mustBe Some(ExpectedContent.para1)
+      doc.unorderedList(1) mustBe ExpectedContent.bullets
+    }
+
+    "have no upload form, file input or upscan fields" in new ViewSetup {
+      doc.select("input[type=file]").size mustBe 0
+      doc.select("input[type=hidden][name=testField1]").size mustBe 0
+      doc.select("form[enctype=multipart/form-data]").size mustBe 0
+      view.body must not include testHref
+    }
+
+    "have a Continue button posting to the identity evidence continue action" in new ViewSetup {
+      doc.select("form").asScala.toList.map(_.attr("action")) mustBe List(controllers.fileupload.routes.UploadAttachmentController.continue.url)
+      doc.select("form button").asScala.toList.map(_.text) mustBe List(ExpectedContent.continue)
+    }
+  }
+
+  "The Upload Identity Evidence Page with a file name containing HTML (I8)" must {
+    val unsafeFileName = "<script>a&b.txt"
+    lazy val view: Html = uploadIdentityEvidencePage(None, Some(ExpectedContent.testName), 2, Seq(readyFile("unsafe-ref", unsafeFileName), secondFile), None)
+    implicit val doc: Document = Jsoup.parse(view.body)
+
+    "render the name as text in the row and in the hidden Remove text" in new ViewSetup {
+      renderedFiles(doc).map(f => (f.fileName, f.removeHiddenText)) mustBe List(
+        (unsafeFileName, unsafeFileName), ("second-bank-statement.pdf", "second-bank-statement.pdf")
+      )
+      doc.select("main script").size mustBe 0
+      view.body must not include "<script>a&b.txt"
+    }
+  }
+
+  "The Upload Identity Evidence Page in Welsh with both files uploaded (I9)" must {
+    lazy val view: Html = uploadIdentityEvidencePage(None, Some(ExpectedContent.testName), 2, Seq(firstFile, secondFile), None)(request, welshMessages, appConfig)
+    implicit val doc: Document = Jsoup.parse(view.body)
+
+    "have the Welsh tag, Remove link, item labels, count and Continue" in new ViewSetup {
+      renderedFiles(doc).map(f => (f.tag, f.removeText, f.itemLabel)) mustBe List(
+        ("Wedi’i uwchlwytho", "Tynnu", "Eitem gyntaf o dystiolaeth"),
+        ("Wedi’i uwchlwytho", "Tynnu", "Ail eitem o dystiolaeth")
+      )
+      doc.select("p[aria-live=polite] strong").text() mustBe "2 o 2 ffeil wedi’u huwchlwytho"
+      doc.select("form button").text mustBe "Yn eich blaen"
+    }
+  }
+
+  "The Upload Identity Evidence Page with three Ready files (I10)" must {
+    lazy val view: Html = uploadIdentityEvidencePage(None, Some(ExpectedContent.testName), 2, Seq(firstFile, secondFile, thirdFile), None)
+    implicit val doc: Document = Jsoup.parse(view.body)
+
+    "list three rows, give the third no item label and keep a Remove link for each" in new ViewSetup {
+      renderedFiles(doc).map(f => (f.fileName, f.itemLabel, f.removeHref)) mustBe List(
+        ("first-utility-bill.pdf", ExpectedContent.labelFirst, controllers.fileupload.routes.RemoveDocumentController.show("first-file-ref").url),
+        ("second-bank-statement.pdf", ExpectedContent.labelSecond, controllers.fileupload.routes.RemoveDocumentController.show("second-file-ref").url),
+        ("third-lease.pdf", "", controllers.fileupload.routes.RemoveDocumentController.show("third-file-ref").url)
+      )
+    }
+  }
+
+  "The Upload Identity Evidence Page with both files uploaded and no name (I12)" must {
+    lazy val view: Html = uploadIdentityEvidencePage(None, None, 2, Seq(firstFile, secondFile), None)
+    implicit val doc: Document = Jsoup.parse(view.body)
+
+    "fall back to the generic heading" in new ViewSetup {
+      doc.heading mustBe Some(ExpectedContent.fallbackHeading)
+      doc.title mustBe ExpectedContent.fallbackTitle
     }
   }
 }

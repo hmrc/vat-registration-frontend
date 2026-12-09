@@ -16,7 +16,7 @@
 
 package views.fileupload
 
-import models.api.{AttachmentType, TaxRepresentativeAuthorisation, VAT2, VAT51, VAT5L}
+import models.api.{AttachmentType, ExtraIdentityEvidence, ExtraTransactorIdentityEvidence, PrimaryIdentityEvidence, PrimaryTransactorIdentityEvidence, TaxRepresentativeAuthorisation, VAT2, VAT51, VAT5L}
 import models.external.upscan.{Failed, FileStatus, InProgress, Ready, UploadDetails, UpscanDetails}
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
@@ -60,6 +60,26 @@ class RemoveDocumentViewSpec extends VatRegViewSpec {
       }
 
       "show the form, file name and status in the table" in new ViewSetup {
+        tableRow(doc) mustBe List(documentType, testFileName, "Uploaded")
+      }
+    }
+  }
+
+  Seq(
+    (PrimaryIdentityEvidence, "Proof of identity", "Remove proof of identity"),
+    (PrimaryTransactorIdentityEvidence, "Proof of identity", "Remove proof of identity"),
+    (ExtraIdentityEvidence, "Identity evidence", "Remove identity evidence"),
+    (ExtraTransactorIdentityEvidence, "Identity evidence", "Remove identity evidence")
+  ).foreach { case (attachmentType, documentType, expectedHeading) =>
+    s"The Remove document page for $attachmentType" must {
+      implicit val doc: Document = render(upscanDetails(attachmentType, Ready))
+
+      "use the identity wording in the heading and title (M1, M2)" in new ViewSetup {
+        doc.heading mustBe Some(expectedHeading)
+        doc.title mustBe s"$expectedHeading - Register for VAT - GOV.UK"
+      }
+
+      "show the identity document type, file name and status in the table (M1, M2)" in new ViewSetup {
         tableRow(doc) mustBe List(documentType, testFileName, "Uploaded")
       }
     }
@@ -151,6 +171,24 @@ class RemoveDocumentViewSpec extends VatRegViewSpec {
 
     "keep the form's code as the document type" in new ViewSetup {
       doc.select("main table tbody tr th").text() mustBe "VAT50/51"
+    }
+  }
+
+  "The Remove document page for identity documents in Welsh (M11)" must {
+    def welshRender(attachmentType: AttachmentType): Document =
+      Jsoup.parse(view(upscanDetails(attachmentType, Ready))(request, welshMessages, appConfig).body)
+
+    "use the Welsh document types and headings" in {
+      Seq(
+        (PrimaryIdentityEvidence, "Prawf o bwy ydych", "Tynnu prawf o bwy ydych"),
+        (PrimaryTransactorIdentityEvidence, "Prawf o bwy ydych", "Tynnu prawf o bwy ydych"),
+        (ExtraIdentityEvidence, "Tystiolaeth i brofi pwy ydych", "Tynnu tystiolaeth i brofi pwy ydych"),
+        (ExtraTransactorIdentityEvidence, "Tystiolaeth i brofi pwy ydych", "Tynnu tystiolaeth i brofi pwy ydych")
+      ).foreach { case (attachmentType, documentType, heading) =>
+        val welshDoc = welshRender(attachmentType)
+        welshDoc.select("main table tbody tr th").text() mustBe documentType
+        welshDoc.select("h1").text mustBe heading
+      }
     }
   }
 }

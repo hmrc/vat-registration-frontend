@@ -181,6 +181,13 @@ class UploadingDocumentControllerISpec extends ControllerISpec {
       locationAfterSubmit(testUpscanDetails(Ready)) mustBe Some(routes.UploadSummaryController.show.url)
     }
 
+    Seq[AttachmentType](ExtraIdentityEvidence, ExtraTransactorIdentityEvidence).foreach { attachmentType =>
+      s"send a Ready $attachmentType document through the summary redirect, which decides whether another file is needed" in {
+        enable(VrsNewAttachmentJourney)
+        locationAfterSubmit(testUpscanDetails(Ready).copy(attachmentType = attachmentType)) mustBe Some(routes.DocumentUploadSummaryController.show.url)
+      }
+    }
+
     Seq[AttachmentType](Attachment1614a, Attachment1614h, LandPropertyOtherDocs).foreach { attachmentType =>
       s"keep a Ready $attachmentType document on the old summary (option to tax flow)" in {
         enable(VrsNewAttachmentJourney)

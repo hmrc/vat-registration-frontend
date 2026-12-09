@@ -1,4 +1,4 @@
-@*
+/*
  * Copyright 2026 HM Revenue & Customs
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,23 +12,19 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
- *@
+ */
 
-@import config.FrontendAppConfig
+package controllers.fileupload
 
-@this(
-    layout: layouts.layout,
-    h1: components.h1,
-    p: components.p,
-    panelIndent: components.panelIndent,
-    link: components.link,
-    saveProgressButton: components.saveProgressButton
-)
+import models.external.upscan.{InProgress, UpscanDetails}
 
-@()(implicit request: Request[_], messages: Messages, appConfig: FrontendAppConfig)
+object UploadOutcomeLog {
 
-@layout(pageTitle = Some(titleNoForm(messages("attachments.documentsPost.title")))) {
-
-@h1("attachments.documentsPostError.title")
-
+  def message(source: String, registrationId: String, details: UpscanDetails): Option[String] =
+    details.fileStatus match {
+      case InProgress => None
+      case status =>
+        val reason = details.failureDetails.fold("")(failure => s" reason ${failure.failureReason}")
+        Some(s"[$source] Upload finished. regId $registrationId attachmentType ${details.attachmentType} status $status$reason")
+    }
 }

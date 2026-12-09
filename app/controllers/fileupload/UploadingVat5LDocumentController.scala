@@ -52,6 +52,7 @@ class UploadingVat5LDocumentController @Inject()(uploadingDocument: UploadingVat
   def poll(reference: String): Action[AnyContent] = onNewAttachmentJourney { implicit request =>
     implicit profile =>
       upscanService.fetchUpscanFileDetails(profile.registrationId, reference).map { details =>
+        UploadOutcomeLog.message("UploadingVat5LDocumentController][poll", profile.registrationId, details).foreach(logger.info(_))
         Ok(
           Json.obj("status" -> Json.toJson(details.fileStatus)) ++
             details.failureDetails.fold(Json.obj())(failure => Json.obj("reason" -> failure.failureReason))
@@ -62,11 +63,14 @@ class UploadingVat5LDocumentController @Inject()(uploadingDocument: UploadingVat
   def submit(reference: String): Action[AnyContent] = onNewAttachmentJourney { implicit request =>
     implicit profile =>
       upscanService.fetchUpscanFileDetails(profile.registrationId, reference).flatMap { details =>
+        UploadOutcomeLog.message("UploadingVat5LDocumentController][submit", profile.registrationId, details).foreach(logger.info(_))
         details.fileStatus match {
           case InProgress => Future.successful(Redirect(routes.UploadingVat5LDocumentController.show))
           case Ready =>
             details.attachmentType match {
-              case VAT5L => Future.successful(Redirect(routes.SupportingDocumentsController.show))
+              case VAT5L =>
+                logger.info(s"[UploadingVat5LDocumentController][submit] VAT5L uploaded; continuing to supporting documents. regId ${profile.registrationId}")
+                Future.successful(Redirect(routes.SupportingDocumentsController.show))
               case LandPropertyOtherDocs => Future.successful(Redirect(routes.UploadedSupportingDocumentsController.show))
               case Attachment1614a => deleteOtherUploads(details).map(_ => Redirect(routes.VAT1614HController.show))
               case Attachment1614h => deleteOtherUploads(details).map(_ => Redirect(routes.UploadedVat5LDocumentsController.show))

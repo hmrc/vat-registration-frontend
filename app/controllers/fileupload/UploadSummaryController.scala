@@ -24,7 +24,7 @@ import models.api.{IdentityEvidence, TransactorIdentityEvidence}
 import play.api.mvc.{Action, AnyContent}
 import services._
 import uk.gov.hmrc.auth.core.AuthConnector
-import viewmodels.UploadSummaryRowBuilder
+import viewmodels.{UploadCompleted, UploadSummaryRowBuilder}
 import views.html.attachments.UploadDocumentsNewJourney
 
 import javax.inject.Inject
@@ -62,7 +62,10 @@ extends BaseController with SessionProfile with FeatureToggleSupport {
           }
         } yield {
           rowBuilder.build(required, incomplete, upscanDetails, applicantName, transactorName) match {
-            case Some(rows) => Ok(view(rows))
+            case Some(rows) =>
+              val completed = rows.count(_.status == UploadCompleted)
+              logger.info(s"[UploadSummaryController][show] Upload summary shown. regId ${profile.registrationId} completed $completed outstanding ${rows.size - completed}")
+              CheckYourAnswersReturn.markIfRequested(Ok(view(rows)))
             case None => Redirect(controllers.routes.TaskListController.show)
           }
         }

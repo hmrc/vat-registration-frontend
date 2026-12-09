@@ -23,7 +23,6 @@ import featuretoggle.FeatureToggleSupport
 import forms.AttachmentMethodForm
 import models.CurrentProfile
 import models.api._
-import models.external.upscan.InProgress
 import play.api.mvc.{Action, AnyContent, Request}
 import services.{AttachmentsService, SessionProfile, SessionService, UpscanService}
 import utils.LoggingUtil
@@ -67,12 +66,12 @@ class AttachmentMethodController @Inject()(val authConnector: AuthClientConnecto
       },
       attachmentMethod => {
         if (isNewJourney  && attachmentMethod.equals(Post)) {
-          upscanService.fetchAllUpscanDetails(profile.registrationId).flatMap { details =>
-            if (details.exists(_.fileStatus.equals(InProgress))) {
-              logger.error("[AttachmentMethodController][submit] Cannot post documents; there is an upload already in progress")
-              Future.successful(Redirect(routes.DocumentsPostErrorController.show))
+          upscanService.fetchAllUpscanDetails(profile.registrationId).map { details =>
+            if (details.nonEmpty) {
+              Redirect(routes.PostDocumentsChangeController.show)
+            } else {
+              Redirect(routes.PostalConfirmationController.show)
             }
-            else { storeAttachmentDetails(profile, attachmentMethod) }
           }
         }
         else  { storeAttachmentDetails(profile, attachmentMethod) }
@@ -99,7 +98,7 @@ class AttachmentMethodController @Inject()(val authConnector: AuthClientConnecto
               }
           case Post =>
             logger.info("[AttachmentMethodController][storeAttachmentDetails] Redirecting to postal page")
-            Future.successful(Redirect(if(isNewJourney) routes.PostalConfirmationController.show else routes.DocumentsPostController.show))
+            Future.successful(Redirect(routes.DocumentsPostController.show))
         }
       }
   }

@@ -24,6 +24,7 @@ import play.api.http.HeaderNames
 import play.api.http.Status.OK
 import play.api.libs.ws.WSResponse
 import play.api.test.Helpers._
+import support.SessionCookieBaker
 
 import java.time.LocalDateTime
 import scala.jdk.CollectionConverters._
@@ -52,9 +53,117 @@ class DocumentUploadSummaryControllerISpec extends ControllerISpec {
     uploadDetails = Some(UploadDetails("test-file", "image/gif", LocalDateTime.now(), "checksum", 100))
   )
 
+  val returnFlag: String = CheckYourAnswersReturn.sessionKey
+  val cyaUrl: String = controllers.routes.SummaryController.show.url
+  val taskListUrl: String = controllers.routes.TaskListController.show.url
+
+  def cookieWithFlag(registrationId: String): (String, String) =
+    HeaderNames.COOKIE -> SessionCookieBaker.cookieValue(SessionCookieBaker.cookieData() + (returnFlag -> registrationId))
+
+  def flagIn(res: WSResponse): Option[String] =
+    res.cookie("mdtp").map(SessionCookieBaker.getCookieData).flatMap(_.collectFirst { case (key, value) if key.endsWith(returnFlag) => value })
+
+  def cookieIssued(res: WSResponse): Boolean = res.cookie("mdtp").isDefined
+
   override def afterEach(): Unit = {
     super.afterEach()
     disable(VrsNewAttachmentJourney)
+  }
+
+  val justUploadedReference = "just-uploaded-ref"
+
+  def cookieWithUploadReference(reference: String): (String, String) =
+    HeaderNames.COOKIE -> SessionCookieBaker.cookieValue(SessionCookieBaker.cookieData() + (FailedUploadRedirect.referenceSessionKey -> reference))
+
+  trait AfterUpload extends Setup {
+    def locationAfterUpload(uploads: List[UpscanDetails], incomplete: List[AttachmentType], sessionReference: String): Option[String] = {
+      given()
+        .user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(uploads)
+        .attachmentsApi.getIncompleteAttachments(incomplete)
+        .registrationApi.getSection[Attachments](Some(Attachments(Some(Upload))))
+
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(pageUrl)(cookieWithUploadReference(sessionReference)).get())
+
+      res.status mustBe SEE_OTHER
+      res.header(HeaderNames.LOCATION)
+    }
+  }
+
+  s"GET $pageUrl after an identity evidence upload with VrsNewAttachmentJourney enabled" must {
+    Seq[(AttachmentType, String)](
+      ExtraIdentityEvidence -> "extraIdentityEvidence",
+      ExtraTransactorIdentityEvidence -> "extraTransactorIdentityEvidence"
+    ).foreach { case (attachmentType, token) =>
+      s"return to the $attachmentType page when the file just uploaded is the first of two" in new AfterUpload {
+        enable(VrsNewAttachmentJourney)
+        locationAfterUpload(
+          uploads = List(attachmentDetails(attachmentType).copy(reference = justUploadedReference)),
+          incomplete = List(attachmentType),
+          sessionReference = justUploadedReference
+        ) mustBe Some(routes.UploadAttachmentController.show(token).url)
+      }
+
+      s"go to the new upload summary when the $attachmentType file just uploaded completes the pair" in new AfterUpload {
+        enable(VrsNewAttachmentJourney)
+        locationAfterUpload(
+          uploads = List(
+            attachmentDetails(attachmentType).copy(reference = "earlier-ref"),
+            attachmentDetails(attachmentType).copy(reference = justUploadedReference)
+          ),
+          incomplete = List(VAT2),
+          sessionReference = justUploadedReference
+        ) mustBe Some(routes.UploadSummaryController.show.url)
+      }
+    }
+
+    "go to the new upload summary when the file just uploaded is not identity evidence, even if identity evidence is still needed" in new AfterUpload {
+      enable(VrsNewAttachmentJourney)
+      locationAfterUpload(
+        uploads = List(
+          attachmentDetails(ExtraIdentityEvidence).copy(reference = "earlier-ref"),
+          attachmentDetails(PrimaryIdentityEvidence).copy(reference = justUploadedReference)
+        ),
+        incomplete = List(ExtraIdentityEvidence),
+        sessionReference = justUploadedReference
+      ) mustBe Some(routes.UploadSummaryController.show.url)
+    }
+
+    "go to the new upload summary when the identity evidence upload in the session has not finished" in new AfterUpload {
+      enable(VrsNewAttachmentJourney)
+      locationAfterUpload(
+        uploads = List(attachmentDetails(ExtraIdentityEvidence).copy(reference = justUploadedReference, fileStatus = InProgress)),
+        incomplete = List(ExtraIdentityEvidence),
+        sessionReference = justUploadedReference
+      ) mustBe Some(routes.UploadSummaryController.show.url)
+    }
+
+    "go to the new upload summary when the session reference matches no upload" in new AfterUpload {
+      enable(VrsNewAttachmentJourney)
+      locationAfterUpload(
+        uploads = List(attachmentDetails(ExtraIdentityEvidence).copy(reference = "earlier-ref")),
+        incomplete = List(ExtraIdentityEvidence),
+        sessionReference = justUploadedReference
+      ) mustBe Some(routes.UploadSummaryController.show.url)
+    }
+  }
+
+  s"GET $pageUrl after an identity evidence upload with VrsNewAttachmentJourney disabled" must {
+    "show the old summary page" in new Setup {
+      given()
+        .user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(List(attachmentDetails(ExtraIdentityEvidence).copy(reference = justUploadedReference)))
+        .attachmentsApi.getIncompleteAttachments(List(ExtraIdentityEvidence))
+        .registrationApi.getSection[Attachments](Some(Attachments(Some(Upload))))
+
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(pageUrl)(cookieWithUploadReference(justUploadedReference)).get())
+
+      res.status mustBe OK
+    }
   }
 
   s"GET $pageUrl with VrsNewAttachmentJourney enabled" must {
@@ -229,6 +338,118 @@ class DocumentUploadSummaryControllerISpec extends ControllerISpec {
 
       res.status mustBe SEE_OTHER
       res.header(HeaderNames.LOCATION) mustBe Some(controllers.routes.TaskListController.show.url)
+    }
+  }
+
+  s"POST $continueUrl returning from Check your answers with VrsNewAttachmentJourney" must {
+    "return to Check your answers and clear the marker when the marker is for this registration and nothing is outstanding (C1)" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given()
+        .user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(testUpscanDetails)
+        .attachmentsApi.getIncompleteAttachments(List.empty[AttachmentType])
+        .registrationApi.getSection[Attachments](Some(Attachments(Some(Upload))))
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(continueUrl)(cookieWithFlag("1")).post(""))
+
+      res.status mustBe SEE_OTHER
+      res.header(HeaderNames.LOCATION) mustBe Some(cyaUrl)
+      cookieIssued(res) mustBe true
+      flagIn(res) mustBe None
+    }
+
+    "go to the task list when there is no marker, as before (C2)" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given()
+        .user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(testUpscanDetails)
+        .attachmentsApi.getIncompleteAttachments(List.empty[AttachmentType])
+        .registrationApi.getSection[Attachments](Some(Attachments(Some(Upload))))
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(continueUrl).post(""))
+
+      res.status mustBe SEE_OTHER
+      res.header(HeaderNames.LOCATION) mustBe Some(taskListUrl)
+    }
+
+    "go to the task list and leave the marker alone when the marker is for a different registration (C3)" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given()
+        .user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(testUpscanDetails)
+        .attachmentsApi.getIncompleteAttachments(List.empty[AttachmentType])
+        .registrationApi.getSection[Attachments](Some(Attachments(Some(Upload))))
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(continueUrl)(cookieWithFlag("99")).post(""))
+
+      res.status mustBe SEE_OTHER
+      res.header(HeaderNames.LOCATION) mustBe Some(taskListUrl)
+      flagIn(res) mustBe Some("99")
+    }
+
+    "go to the task list and leave the marker alone when VrsNewAttachmentJourney is disabled (C4)" in new Setup {
+      disable(VrsNewAttachmentJourney)
+      given()
+        .user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(testUpscanDetails)
+        .attachmentsApi.getIncompleteAttachments(List.empty[AttachmentType])
+        .registrationApi.getSection[Attachments](Some(Attachments(Some(Upload))))
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(continueUrl)(cookieWithFlag("1")).post(""))
+
+      res.status mustBe SEE_OTHER
+      res.header(HeaderNames.LOCATION) mustBe Some(taskListUrl)
+      flagIn(res) mustBe Some("1")
+    }
+
+    "keep going to Upload Document and keep the marker when something is incomplete (C5)" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given()
+        .user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(testUpscanDetails)
+        .attachmentsApi.getIncompleteAttachments(List(VAT5L))
+        .registrationApi.getSection[Attachments](Some(Attachments(Some(Upload))))
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(continueUrl)(cookieWithFlag("1")).post(""))
+
+      res.status mustBe SEE_OTHER
+      res.header(HeaderNames.LOCATION) mustBe Some(routes.UploadDocumentController.show.url)
+      flagIn(res) mustBe Some("1")
+    }
+
+    "keep going to Supply 1614A and keep the marker when the 1614 questions are outstanding (C6)" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given()
+        .user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(testUpscanDetails :+ attachmentDetails(VAT5L))
+        .attachmentsApi.getIncompleteAttachments(List.empty[AttachmentType])
+        .registrationApi.getSection[Attachments](Some(Attachments(Some(Upload))))
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(continueUrl)(cookieWithFlag("1")).post(""))
+
+      res.status mustBe SEE_OTHER
+      res.header(HeaderNames.LOCATION) mustBe Some(routes.Supply1614AController.show.url)
+      flagIn(res) mustBe Some("1")
+    }
+
+    "return an error instead of redirecting when the incomplete attachments lookup fails (C7)" in new Setup {
+      enable(VrsNewAttachmentJourney)
+      given()
+        .user.isAuthorised()
+        .upscanApi.fetchAllUpscanDetails(testUpscanDetails)
+        .attachmentsApi.getIncompleteAttachmentsFails(INTERNAL_SERVER_ERROR)
+        .registrationApi.getSection[Attachments](Some(Attachments(Some(Upload))))
+      insertCurrentProfileIntoDb(currentProfile, sessionString)
+
+      val res: WSResponse = await(buildClient(continueUrl)(cookieWithFlag("1")).post(""))
+
+      res.status mustBe INTERNAL_SERVER_ERROR
     }
   }
 

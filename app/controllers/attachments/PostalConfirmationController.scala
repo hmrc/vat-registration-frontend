@@ -18,8 +18,11 @@ package controllers.attachments
 
 import config.{AuthClientConnector, BaseControllerComponents, FrontendAppConfig}
 import controllers.BaseController
+import featuretoggle.FeatureSwitch.VrsNewAttachmentJourney
+import featuretoggle.FeatureToggleSupport
 import forms.PostalConfirmationPageForm
-import play.api.mvc.{Action, AnyContent}
+import models.CurrentProfile
+import play.api.mvc.{Action, AnyContent, Request, Result}
 import services._
 import views.html.attachments.PostalConfirmation
 
@@ -37,36 +40,49 @@ class PostalConfirmationController @Inject()(val authConnector: AuthClientConnec
                                             (implicit appConfig: FrontendAppConfig,
                                                     val executionContext: ExecutionContext,
                                                     baseControllerComponents: BaseControllerComponents)
-  extends BaseController with SessionProfile with LoggingUtil {
+  extends BaseController with SessionProfile with FeatureToggleSupport with LoggingUtil {
 
-  val show: Action[AnyContent] = isAuthenticatedWithProfile {
-    implicit request =>
-      _ =>
-        logger.info("[PostalConfirmationController][show] Loading postal confirmation page")
-        Future.successful(Ok(postalConfirmationPage(PostalConfirmationPageForm())))
+  val show: Action[AnyContent] = isAuthenticatedWithProfile { implicit request => implicit profile =>
+    whenNoUploads {
+      logger.info("[PostalConfirmationController][show] Loading postal confirmation page")
+      Future.successful(Ok(postalConfirmationPage(PostalConfirmationPageForm())))
+    }
   }
 
-  val submit: Action[AnyContent] = isAuthenticatedWithProfile { implicit request => implicit profile => {
-    PostalConfirmationPageForm().bindFromRequest().fold(
-      formWithErrors => {
-        logger.warn("[PostalConfirmationController][submit] No answer selected")
-        Future.successful(BadRequest(postalConfirmationPage(formWithErrors)))
-      },
-      {
-        answer => {
-          attachmentsService.storeAttachmentDetails(profile.registrationId, if(answer) Post else Upload)
-          if (answer) {
+  val submit: Action[AnyContent] = isAuthenticatedWithProfile { implicit request => implicit profile =>
+    whenNoUploads {
+      PostalConfirmationPageForm().bindFromRequest().fold(
+        formWithErrors => {
+          logger.warn("[PostalConfirmationController][submit] No answer selected")
+          Future.successful(BadRequest(postalConfirmationPage(formWithErrors)))
+        },
+        {
+          case true =>
             logger.info("[PostalConfirmationController][submit] Yes selected; redirecting to Post Documents page")
-            upscanService.deleteAllUpscanDetails(profile.registrationId)
-              .flatMap(_ => Future.successful(Redirect(routes.DocumentsPostController.show)))
-
-          }
-          else {
-            logger.info("[PostalConfirmationController][submit] No selected; redirecting to Upload task list")
-            Future.successful(Redirect(controllers.routes.TaskListController.show)) // TODO: placeholder; redirect to correct page when DL-10922 completed
-          }
+            for {
+              _ <- upscanService.deleteAllUpscanDetails(profile.registrationId)
+              _ <- attachmentsService.storeAttachmentDetails(profile.registrationId, Post)
+            } yield Redirect(routes.DocumentsPostController.show)
+          case false =>
+            logger.info("[PostalConfirmationController][submit] No selected; redirecting to Upload summary page")
+            attachmentsService.storeAttachmentDetails(profile.registrationId, Upload)
+              .map(_ => Redirect(controllers.fileupload.routes.UploadSummaryController.show))
         }
-      })
-  }}
+      )
+    }
+  }
+
+  private def whenNoUploads(body: => Future[Result])(implicit request: Request[_], profile: CurrentProfile): Future[Result] =
+    if (!isEnabled(VrsNewAttachmentJourney)) {
+      Future.successful(Redirect(controllers.routes.TaskListController.show))
+    } else {
+      upscanService.fetchAllUpscanDetails(profile.registrationId).flatMap { details =>
+        if (details.nonEmpty) {
+          Future.successful(Redirect(routes.PostDocumentsChangeController.show))
+        } else {
+          body
+        }
+      }
+    }
 
 }

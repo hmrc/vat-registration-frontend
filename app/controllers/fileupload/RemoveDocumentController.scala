@@ -21,7 +21,7 @@ import controllers.BaseController
 import featuretoggle.FeatureSwitch.VrsNewAttachmentJourney
 import featuretoggle.FeatureToggleSupport
 import models.CurrentProfile
-import models.api.{AttachmentType, TaxRepresentativeAuthorisation, VAT2, VAT51, VAT5L}
+import models.api.{AttachmentType, ExtraIdentityEvidence, ExtraTransactorIdentityEvidence, PrimaryIdentityEvidence, PrimaryTransactorIdentityEvidence, TaxRepresentativeAuthorisation, VAT2, VAT51, VAT5L}
 import models.external.upscan.UpscanDetails
 import play.api.data.Form
 import play.api.data.Forms.{single, text}
@@ -45,7 +45,10 @@ class RemoveDocumentController @Inject()(view: RemoveDocument,
                                          baseControllerComponents: BaseControllerComponents)
   extends BaseController with SessionProfile with FeatureToggleSupport {
 
-  private val removableForms: Set[AttachmentType] = Set(VAT2, VAT51, TaxRepresentativeAuthorisation, VAT5L)
+  private val removableForms: Set[AttachmentType] = Set(
+    VAT2, VAT51, TaxRepresentativeAuthorisation, VAT5L,
+    PrimaryIdentityEvidence, PrimaryTransactorIdentityEvidence, ExtraIdentityEvidence, ExtraTransactorIdentityEvidence
+  )
   private val removeChoice = "remove"
   private val choiceForm: Form[String] = Form(single("choice" -> text))
 
@@ -60,17 +63,28 @@ class RemoveDocumentController @Inject()(view: RemoveDocument,
   def submit(reference: String): Action[AnyContent] = isAuthenticatedWithProfile {
     implicit request =>
       implicit profile =>
-        withRemovableForm(reference, oldJourneyController.submit(reference)) { _ =>
+        withRemovableForm(reference, oldJourneyController.submit(reference)) { upscanDetails =>
           choiceForm.bindFromRequest().value match {
             case Some(`removeChoice`) =>
-              upscanService.deleteUpscanDetails(profile.registrationId, reference).map(_ => redirectToUploadSummary)
+              logger.info(s"[RemoveDocumentController][submit] Removing document. regId ${profile.registrationId} attachmentType ${upscanDetails.attachmentType}")
+              upscanService.deleteUpscanDetails(profile.registrationId, reference).map(_ => returnTo(upscanDetails))
             case _ =>
-              Future.successful(redirectToUploadSummary)
+              Future.successful(returnTo(upscanDetails))
           }
         }
   }
 
   private def redirectToUploadSummary: Result = Redirect(routes.UploadSummaryController.show)
+
+  private def returnTo(upscanDetails: UpscanDetails): Result =
+    upscanDetails.attachmentType match {
+      case ExtraIdentityEvidence | ExtraTransactorIdentityEvidence =>
+        AttachmentType.map.get(upscanDetails.attachmentType).fold(redirectToUploadSummary) { token =>
+          Redirect(routes.UploadAttachmentController.show(token))
+        }
+      case _ =>
+        redirectToUploadSummary
+    }
 
   private def withRemovableForm(reference: String, oldJourney: Action[AnyContent])(newJourney: UpscanDetails => Future[Result])
                                (implicit request: Request[AnyContent], profile: CurrentProfile): Future[Result] =
