@@ -24,6 +24,7 @@ date.day                                = Day
 date.month                              = Month
 date.year                               = Year
 radio.item.divider.or                   = or
+site.warning                            = Warning
 
 # Tasklist
 tasklist.heading                                    = Register for VAT
@@ -31,6 +32,7 @@ tasklist.button                                     = Check answers and submit
 tasklist.applicationIncomplete                      = Application incomplete
 tasklist.counter                                    = You have completed {0} of {1} sections.
 tasklist.complete                                   = Completed
+tasklist.sendByPost                                 = Send by post
 tasklist.notStarted                                 = Not started
 tasklist.cannotStartYet                             = Cannot start yet
 tasklist.inProgress                                 = In progress
@@ -60,6 +62,7 @@ tasklist.vatRegistration.registrationDate           = Registration date
 tasklist.vatRegistration.vatReturns                 = VAT returns
 tasklist.vatRegistration.flatRateScheme             = Flat Rate Scheme
 tasklist.attachments.heading                        = Attachments
+tasklist.attachments.newAttachmentsJourney.heading  = Additional Documents
 tasklist.attachments.identityDocuments              = Identity documents
 tasklist.attachments.additionalForms                = Additional forms
 tasklist.attachments.documentsAndForms              = Documents and forms
@@ -705,7 +708,6 @@ pages.summary.continue                                      = Confirm and submit
 
 # Application Submission Confirmation page
 pages.application.submission.confirmation.heading                   = Your application has been submitted
-pages.application.submission.confirmation.reference                 = Your reference number
 
 pages.application.submission.confirmation.applNumber                = VAT application number:
 pages.application.submission.confirmation.info                      = You will need this number to access your VAT account.
@@ -716,26 +718,25 @@ pages.application.submission.confirmation.inset.msg                 = The VAT ap
 # Trading before - Section
 pages.application.submission.confirmation.heading3                              = Trading before you are registered for VAT
 pages.application.submission.confirmation.trading.p1                            = VAT cannot be included on the business’s invoices until it has a VAT registration number but prices can be increased to account for the VAT that will be owed. The extra that has been charged for VAT can then be used to pay HMRC.
-pages.application.submission.confirmation.trading.howToRegisterLink             = Visit <a href="{0}" target="_blank">Register for VAT</a> to find out more about ‘Accounting for VAT while you wait for your VAT registration number’.
+pages.application.submission.confirmation.trading.howToRegisterLink             = Visit {0} to find out more about ‘Accounting for VAT while you wait for your VAT registration number’.
 pages.application.submission.confirmation.trading.p1.post.individual            = VAT cannot be included on your invoices until you have a VAT registration number but prices can be increased to account for the VAT that will be owed. The extra that has been charged for VAT can then be used to pay HMRC.
-pages.application.submission.confirmation.trading.p1.digital.individual.togc    = VAT cannot be included on your invoices until it has a VAT registration number but prices can be increased to account for the VAT that will be owed. The extra that has been charged for VAT can then be used to pay HMRC. Visit <a href="{0}" target="_blank">Register for VAT</a> to find out more about ‘Accounting for VAT while you wait for your VAT registration number’.
+pages.application.submission.confirmation.trading.p1.digital.individual.togc    = VAT cannot be included on your invoices until it has a VAT registration number but prices can be increased to account for the VAT that will be owed. The extra that has been charged for VAT can then be used to pay HMRC. Visit {0} to find out more about ‘Accounting for VAT while you wait for your VAT registration number’.
 pages.application.submission.confirmation.trading.p1.digital.individual         = You cannot include VAT on your invoices until you get your VAT registration number but you can increase prices to account for the VAT that will be owed. The extra you have charged for VAT can then be used to pay HMRC.
-pages.application.submission.confirmation.trading.p2.togc                       = If a company, or part of a company, has been sold and <a href="{0}" target="_blank">treated as a transfer of a going concern</a> (TOGC) then no VAT is chargeable, subject to certain conditions.
+pages.application.submission.confirmation.trading.howToRegisterLink.text        = Register for VAT
+pages.application.submission.confirmation.trading.togcLink.text                 = treated as a transfer of a going concern
+pages.application.submission.confirmation.trading.p2.togc                       = If a company, or part of a company, has been sold and {0} (TOGC) then no VAT is chargeable, subject to certain conditions.
 
 # Section - "info to mail"
-pages.application.submission.confirmation.emailedTo                 = We have emailed the information on this page to {0}.
 pages.application.submission.confirmation.emailedTo.new             = The information on this page has been sent to {0}.
 
 # Section - "What you must do now" - as-is
 pages.application.submission.confirmation.doc.heading               = What you must do now
-pages.application.submission.confirmation.doc.para                  = We’ve received your application. So we can process it,
-pages.application.submission.confirmation.doc.linkPost              = post us a cover letter and copies of your documents
-pages.application.submission.confirmation.doc.linkPost.3pt          = post us a cover letter and copies of the required documents
 
 # Section - "What you must do now" - new-Agent/Individual
 pages.application.submission.confirmation.doc.para1.agent           = We have received the business’s online application. So we can process it,
 pages.application.submission.confirmation.doc.para1.individual      = We have received your online application. So we can process it,
 pages.application.submission.confirmation.doc.linkPost.new          = post us a cover letter and copies of the required documents.
+pages.application.submission.confirmation.doc.linkPost.new.linkText  = post us a cover letter and copies of the required documents
 pages.application.submission.confirmation.doc.para2.agent           = To avoid delays to the application, post the business’s documents to us using the postal address on this screen as soon as possible.
 pages.application.submission.confirmation.doc.para2.individual      = To avoid delays to the application, post your documents to us using the postal address on this screen as soon as possible.
 
@@ -749,27 +750,7 @@ pages.application.submission.confirmation.postal.p5                 = United Kin
 
 # Section - "What happens next" - As-is
 pages.application.submission.confirmation.heading2                  = What happens next
-pages.application.submission.confirmation.list.decisionDoc          = After we receive copies of your documents, we’ll write to you with a decision on your application within 40 working days.
-pages.application.submission.confirmation.list.decisionNoDoc        = We’ve received your application and we will write to you with a decision within 40 working days.
-pages.application.submission.confirmation.list.software             = You should wait until we confirm your VAT registration before you get software to follow the rules for ‘Making Tax Digital for VAT’.
-pages.application.submission.confirmation.list.software.3pt         = The business should wait until its VAT registration is confirmed before getting software to follow the rules for ‘Making Tax Digital for VAT’.
-pages.application.submission.confirmation.inset                     = You cannot include VAT on your invoices until you get your VAT number. However, you can increase your prices to
-pages.application.submission.confirmation.insetLink                 = account for the VAT you’ll need to pay HMRC
-pages.application.submission.confirmation.inset.3pt                 = The business cannot include VAT on its invoices until it gets its VAT number. However, it can increase its prices to
-pages.application.submission.confirmation.insetLink.3pt             = account for the VAT it needs to pay HMRC
 pages.application.submission.confirmation.button                    = Finish
-pages.application.submission.confirmation.list.software.vatGroup        = The VAT group should wait until we confirm its VAT registration before getting software to follow the rules for ‘Making Tax Digital for VAT’.
-pages.application.submission.confirmation.list.software.vatGroup.3pt    = The VAT group should wait until we confirm its VAT registration before getting software to follow the rules for ‘Making Tax Digital for VAT’.
-pages.application.submission.confirmation.inset.vatGroup                = The VAT group cannot include VAT on its invoices until it gets its VAT number. However, it can increase its prices to
-pages.application.submission.confirmation.inset.vatGroup.3pt            = The VAT group cannot include VAT on its invoices until it gets its VAT number. However, it can increase its prices to
-pages.application.submission.confirmation.insetLink.vatGroup            = account for the VAT it needs to pay HMRC
-pages.application.submission.confirmation.insetLink.vatGroup.3pt        = account for the VAT it needs to pay HMRC
-pages.application.submission.confirmation.inset.togc                    = If you are getting a new VAT number, you cannot include VAT on your invoices until you receive this. However, you can increase your prices to
-pages.application.submission.confirmation.inset.togc.3pt                = If the business is getting a new VAT number, it cannot include VAT on its invoices until it receives this. However, it can increase its prices to
-pages.application.submission.confirmation.insetLink.togc                = account for the VAT you’ll need to pay HMRC
-pages.application.submission.confirmation.insetLink.togc.3pt            = account for the VAT it needs to pay HMRC
-pages.application.submission.confirmation.list.software.togc            = You should wait until we confirm your VAT registration before you get software to follow the rules for ‘Making Tax Digital for VAT’.
-pages.application.submission.confirmation.list.software.togc.3pt        = The business should wait until its VAT registration is confirmed before getting software to follow the rules for ‘Making Tax Digital for VAT’.
 
 # Section - "What happens next" - New
 # Para1
@@ -784,6 +765,7 @@ pages.application.submission.confirmation.list.software.post.agent.vatGroup     
 pages.application.submission.confirmation.list.software.post.individual          = Do not start using accounting software to manage your VAT records and file returns until VAT registration has been confirmed.
 pages.application.submission.confirmation.list.software.post.individual.vatGroup = A VAT group should not start using accounting software to manage Making Tax Digital for VAT records before VAT registration has been confirmed.
 pages.application.submission.confirmation.list.software.digital.agent               = Do not start using accounting software to manage the business’s VAT records and file returns until VAT registration has been confirmed.
+pages.application.submission.confirmation.list.software.digital.agent.vatGroup      = A VAT group should not start using accounting software to manage Making Tax Digital for VAT records before VAT registration has been confirmed.
 pages.application.submission.confirmation.list.software.digital.individual          = Do not start using accounting software to manage your VAT records and file returns until VAT registration has been confirmed.
 pages.application.submission.confirmation.list.software.digital.individual.vatGroup = A VAT group should not start using accounting software to manage Making Tax Digital for VAT records before VAT registration has been confirmed.
 
@@ -1476,13 +1458,43 @@ attachmentMethodNewJourney.options.post                             = Post docum
 attachmentMethodNewJourney.error.missing                            = Select how you want to send copies of the documents to HMRC
 
 # MULTIPLE DOCUMENTS REQUIRED
-attachments.multipleDocumentsRequired.title                         = You must send us additional documents in order for us to process this VAT application
-attachments.multipleDocumentsRequired.para                          = To enable us to progress your application further, we need the following information and documents from you:
+attachments.multipleDocumentsRequired.title                         = We need documents from you to process your VAT application
+attachments.multipleDocumentsRequired.para                          = Based on your answers, we still need forms from you. Select a form to get more information about each one, and to download them so they can be completed and printed (links open in a new tab):
+attachments.multipleDocumentsRequired.forms.bullet1.vat2.link       = <a href="{0}" target="_blank">VAT2</a>
+attachments.multipleDocumentsRequired.forms.bullet1.vat2.text       =  - partnership details
+attachments.multipleDocumentsRequired.forms.bullet2.vat5l.link      = <a href="{0}" target="_blank">VAT5L</a>
+attachments.multipleDocumentsRequired.forms.bullet2.vat5l.text      =  - land and property supplies (you can also include any supporting documents)
+attachments.multipleDocumentsRequired.forms.bullet3.vat5051.link    = <a href="{0}" target="_blank">VAT 50/51</a>
+attachments.multipleDocumentsRequired.forms.bullet3.vat5051.text    =  - VAT group registration
+attachments.multipleDocumentsRequired.forms.bullet4.vat1tr.link     = <a href="{0}" target="_blank">VAT1TR</a>
+attachments.multipleDocumentsRequired.forms.bullet4.vat1tr.text     =  - a non-established taxable person (NETP) looking to appoint a tax representative
+attachments.multipleDocumentsRequired.forms.bullet5.proof           = 3 documents to confirm your identity
+
+attachments.multipleDocumentsRequired.vat_land.subheading           = If you want to charge VAT on land or buildings
+attachments.multipleDocumentsRequired.vat_land.para                 = You also need to send:
+attachments.multipleDocumentsRequired.land.bullet1.vat1614a.link    = <a href="{0}" target="_blank">VAT1614A</a>
+attachments.multipleDocumentsRequired.land.bullet1.vat1614a.text    = - to notify HMRC of your decision to opt to tax land and or buildings
+attachments.multipleDocumentsRequired.land.bullet2.vat1614h.link    = <a href="{0}" target="_blank">VAT1614H</a>
+attachments.multipleDocumentsRequired.land.bullet2.vat1614h.text    = - if you want to opt to tax land and or buildings and need HMRC permission
+
+attachments.multipleDocumentsRequired.forms.bullet6.evidence        = Your identity evidence
 attachments.multipleDocumentsRequired.identityDetails               = What identity documents can I provide?
 attachments.multipleDocumentsRequired.identityEvidence              = identity documents of you
-attachments.multipleDocumentsRequired.identityEvidence.name         = three documents to confirm {0}’s identity
-attachments.multipleDocumentsRequired.VAT2                          = a completed
-attachments.multipleDocumentsRequired.VAT2.link                     = VAT2 form
+
+attachments.vat2DocumentsRequired.para                              = Based on your answers, you need to:
+attachments.vat2DocumentsRequired.forms.bullet1.proof               = provide 3 documents to confirm your identity
+attachments.vat2DocumentsRequired.forms.bullet2.vat2.text           = complete and send us a VAT2 form to tell us about your partnership details
+attachments.vat2DocumentsRequired.vat2.para                         = Open <a href="{0}" target="_blank">the VAT2 page (opens in a new tab)</a> for more information about the form, and to download it so it can be completed and printed.
+
+attachments.vat5LDocumentsRequired.para1                            = Based on your answers, we still need forms from you. Select a form to get more information about each one, and to download them so they can be completed and printed (links open in a new tab)
+attachments.vat5LDocumentsRequired.para2                            = You need to send us:
+attachments.vat5LDocumentsRequired.forms.bullet1.proof              = 3 documents to confirm your identity
+attachments.vat5LDocumentsRequired.forms.bullet2.vat5l              = a completed <a href="{0}" target="_blank">VAT5L form</a> to tell us about your land and properties supplies (you can also include any supporting documents)
+attachments.vat5LDocumentsRequired.land.heading                     = If you want to charge VAT on land or buildings
+attachments.vat5LDocumentsRequired.para3                            = You also need to send:
+
+attachments.multipleDocumentsRequired.VAT2                          = partnership details
+attachments.multipleDocumentsRequired.VAT2.link                     = VAT2
 attachments.multipleDocumentsRequired.VAT2.end                      =
 attachments.multipleDocumentsRequired.VAT51.para1                   = a completed
 attachments.multipleDocumentsRequired.VAT51.link                    = VAT 50/51 form
@@ -1515,13 +1527,11 @@ vRSNewAttachmentsJourney.multipleDocumentsRequired.identityEvidence.name       =
 
 # POSTAL CONFIRMATION
 attachments.postalConfirmation.title                              = Posting your additional forms and documents
-attachments.postalConfirmation.para                               = Uploading your forms and documents will usually mean we can process your application more quickly
-attachments.postalConfirmation.warning                            = If you still want to post them, you should do this after you submit your VAT registration application. This is because you need to print off and include an auto-generated HMRC cover letter with your forms and documents.
-attachments.postalConfirmation.para1                              = If we do not receive your forms and documents within a reasonable period of time your application may become void and you will need to start your application again.
+attachments.postalConfirmation.para                               = Uploading, instead of posting, your forms and documents will usually mean we can process your application quicker.
+attachments.postalConfirmation.warning                            = If you still want to post them, you must do this after you have submitted your VAT registration application. Once you have, we will generate the cover letter that must be sent with your forms and documents.
 attachments.postalConfirmation.para2                              = Do you still want to post your additional forms and documents?
-attachments.postalConfirmation.bullet1                            = Yes, I want to post them
+attachments.postalConfirmation.bullet1                            = Yes
 attachments.postalConfirmation.bullet2                            = No, I want to upload them
-attachments.postalConfirmation.warning                            = If you still want to post them, you should do this after you submit your VAT registration application. This is because you need to print off and include an auto-generated HMRC cover letter with your forms and documents.
 attachments.postalConfirmation.noText                             = No, I want to upload them
 
 # POSTAL ERROR
@@ -1546,13 +1556,88 @@ attachments.identityEvidenceRequired.additionalBullet5          = a recent utili
 attachments.identityEvidenceRequired.additionalBullet6          = a birth certificate
 
 # DOCUMENTS POST
-attachments.documentsPost.title                    = We need you to send the documents to the following HMRC address
-attachments.documentsPost.para                     = For us to be able to progress your VAT registration quickly we need you to send these documents as soon as you have submitted the application form.
-attachments.documentsPost.line1                    = VAT Registration Applications
-attachments.documentsPost.line2                    = BT VAT
-attachments.documentsPost.line3                    = HM Revenue and Customs
-attachments.documentsPost.postCode                 = BX9 1WR
-attachments.documentsPost.country                  = United Kingdom
+attachments.documentsPost.title                    = Posting your documents and forms
+attachments.documentsPost.para1                    = You need to post your documents and forms after you have submitted your VAT registration application online.
+
+attachments.uploadingDocument.subheading1                = Forms and identity documents
+attachments.documentsPost.forms.para1                    = Make sure you have all your forms and copies of your identity documents (links open in a new tab):
+attachments.documentsPost.forms.bullet1.vat2.link        = <a href="{0}" target="_blank">VAT2</a>
+attachments.documentsPost.forms.bullet1.vat2.text        =  - partnership details
+attachments.documentsPost.forms.bullet2.vat5l.link       = <a href="{0}" target="_blank">VAT5L</a>
+attachments.documentsPost.forms.bullet2.vat5l.text       =  - land and property supplies (you can also include any supporting documents)
+attachments.documentsPost.forms.bullet3.vat5051.link     = <a href="{0}" target="_blank">VAT 50/51</a>
+attachments.documentsPost.forms.bullet3.vat5051.text     =  - VAT group registration
+attachments.documentsPost.forms.bullet4.vat1tr.link      = <a href="{0}" target="_blank">VAT1TR</a>
+attachments.documentsPost.forms.bullet4.vat1tr.text      =  - a non-established taxable person (NETP) looking to appoint a tax representative
+attachments.documentsPost.forms.bullet5.proof            = Your proof of identity
+attachments.documentsPost.forms.bullet6.evidence         = Your identity evidence
+
+attachments.documentsPost.identity.head            = What identity documents can I provide?
+attachments.documentsPost.identity.title1          = Proof of identity
+attachments.documentsPost.identity.para1           = We need a copy of one of the following:
+attachments.documentsPost.identity.bullet1         = your passport
+attachments.documentsPost.identity.bullet2         = your photocard driving licence
+attachments.documentsPost.identity.bullet3         = your national identity card
+attachments.documentsPost.identity.title2          = Other identity documents
+attachments.documentsPost.identity.para2           = We also need copies of any 2 of the following:
+attachments.documentsPost.identity.bullet4         = your birth certificate
+attachments.documentsPost.identity.bullet5         = a lease or rental agreement
+attachments.documentsPost.identity.bullet6         = your work permit or visa
+attachments.documentsPost.identity.bullet7         = a recent utility bill
+attachments.documentsPost.identity.bullet8         = a recent mortgage statement
+attachments.documentsPost.identity.bullet9         = a recent bank statement
+attachments.documentsPost.identity.bullet10        = a recent credit card statement
+attachments.documentsPost.identity.bullet11        = any documents from the Department for Work and Pensions that confirms your entitlement to benefits
+attachments.documentsPost.identity.para3           = Your documents should be dated within the last 3 months, where possible.
+attachments.documentsPost.identity.message         = Do not send original versions of your documents. You only need to send us copies.
+
+attachments.uploadingDocument.subheading2               = If you want to charge VAT on land or buildings
+attachments.documentsPost.land.para1                    = You may also need to send a:
+attachments.documentsPost.land.bullet1.vat1614a.link    = <a href="{0}" target="_blank">VAT1614A</a>
+attachments.documentsPost.land.bullet1.vat1614a.text    = - to notify HMRC of your decision to opt to tax land and or buildings
+attachments.documentsPost.land.bullet2.vat1614h.link    = <a href="{0}" target="_blank">VAT1614H</a>
+attachments.documentsPost.land.bullet2.vat1614h.text    = - if you want to opt to tax land and or buildings and need HMRC permission
+
+attachments.uploadingDocument.subheading3 = Supporting documents
+attachments.documentsPost.support.para    = You can also send <a href="{0}" target="_blank">supporting documents for your VAT5L</a>. If you send them now, it may reduce delays with your application.
+
+attachments.uploadingDocument.subheading4 = Cover page
+attachments.documentsPost.cover.text      = You need to include the cover page with your documents and forms. You''ll be able to print the page after you submit your application online.
+
+attachments.uploadingDocument.subheading5   = Postal address
+attachments.documentsPost.postal.line1      = VAT Registration Applications
+attachments.documentsPost.postal.line2      = BT VAT
+attachments.documentsPost.postal.line3      = HM Revenue and Customs
+attachments.documentsPost.postal.postCode   = BX9 1WR
+attachments.documentsPost.postal.country    = United Kingdom
+
+# VAT2 DOCUMENTS POST
+attachments.vat2.documentsPost.title                     = Posting your document
+attachments.vat2.documentsPost.para1                     = After you have submitted your registration application online, you need to post us:
+attachments.vat2.documentsPost.forms.bullet1.vat2.text        = completed
+attachments.vat2.documentsPost.forms.bullet1.vat2.link        = VAT2 form
+attachments.vat2.documentsPost.forms.bullet2.identity         = a copy of your proof of identity
+attachments.vat2.documentsPost.forms.bullet3.evidence         = copies of your identity evidence
+attachments.vat2.documentsPost.forms.inset.text               = You also need to send the auto-generated HMRC cover letter with your documents. You can only print this off after you have submitted your online VAT application.
+
+# VAT5L DOCUMENTS POST
+attachments.vat5l.documentsPost.title                     = Posting your document
+attachments.vat5l.documentsPost.para1                     = After you have submitted your registration application online, you need to post us:
+attachments.vat5l.documentsPost.forms.bullet1.vat5.text        = completed
+attachments.vat5l.documentsPost.forms.bullet1.vat5.link        = VAT5L form
+attachments.vat5l.documentsPost.forms.bullet2.identity         = a copy of your proof of identity
+attachments.vat5l.documentsPost.forms.bullet3.evidence         = copies of your identity evidence
+attachments.vat5l.documentsPost.forms.inset.text               = You also need to send the auto-generated HMRC cover letter with your documents. You can only print this off after you have submitted your online VAT application.
+
+attachments.vat5l.documentsPost.land.para2                    = You may also need to send a completed:
+attachments.vat5l.documentsPost.land.bullet1.vat1614a.link    = <a href="{0}" target="_blank">VAT1614A</a>
+attachments.vat5l.documentsPost.land.bullet1.vat1614a.text    = - to notify HMRC of your decision to opt to tax land or buildings
+attachments.vat5l.documentsPost.land.bullet2.vat1614h.link    = <a href="{0}" target="_blank">VAT1614H</a>
+attachments.vat5l.documentsPost.land.bullet2.vat1614h.text    = - if you want to opt to tax land or buildings and need HMRC permission
+
+attachments.vat5l.uploadingDocument.subheading3 = Supporting documents
+attachments.vat5l.documentsPost.support.para1   = You can also send any supporting documents for your VAT5L. Supporting documents are optional. However, sending them now may save delays to your application if we decide we need to ask for them later.
+attachments.vat5l.documentsPost.support.link    = Find out more about supporting documents for your VAT5L
 
 # UPLOADING DOCUMENT
 attachments.uploadingDocument.heading              = Uploading the document
@@ -1576,6 +1661,12 @@ fileUpload.summary.VAT51                                        = VAT51
 fileUpload.summary.TaxRepresentativeAuthorisation               = Tax Representative Authorisation
 fileUpload.summary.VAT5L                                        = VAT5L
 fileUpload.summary.edit                                         = Edit
+
+# COVER LETTER PREVIEW MESSAGES
+pages.coverLetterPreview.heading                         = Cover letter
+pages.coverLetterPreview.p1                              = You now need to print or download the VAT registration cover letter, so you can post it with your documents.
+pages.coverLetterPreview.p2                              = It’s important because it allows us to match up your online application with your posted documents.
+pages.coverLetterPreview.button                          = Get cover letter
 
 # POSTAL COVER SHEET MESSAGES
 pages.PostalCoverSheet.heading                           = Print cover letter for documents
@@ -1913,6 +2004,22 @@ validation.supplySupportingDocuments.error  = Select yes if you need to add anot
 document.upload.remove.heading                  = Are you sure you want to remove {0}?
 validation.document.upload.remove.missing       = Select yes if you want to remove {0}
 
+# VRS New Attachment Journey - Remove Document
+vRSNewAttachmentsJourney.removeDocument.heading                              = Remove {0} document
+vRSNewAttachmentsJourney.removeDocument.documentType.VAT2                    = VAT2
+vRSNewAttachmentsJourney.removeDocument.documentType.VAT51                   = VAT50/51
+vRSNewAttachmentsJourney.removeDocument.documentType.TaxRepresentativeAuthorisation = VAT1TR
+vRSNewAttachmentsJourney.removeDocument.documentType.VAT5L                   = VAT5L
+vRSNewAttachmentsJourney.removeDocument.table.documentType                   = Document type
+vRSNewAttachmentsJourney.removeDocument.table.fileName                       = File name
+vRSNewAttachmentsJourney.removeDocument.table.status                         = Status
+vRSNewAttachmentsJourney.removeDocument.status.uploading                     = Uploading
+vRSNewAttachmentsJourney.removeDocument.status.uploaded                      = Uploaded
+vRSNewAttachmentsJourney.removeDocument.status.notUploaded                   = Not uploaded
+vRSNewAttachmentsJourney.removeDocument.question                             = Do you want to remove this document?
+vRSNewAttachmentsJourney.removeDocument.button.remove                        = Remove this document
+vRSNewAttachmentsJourney.removeDocument.button.goBack                        = Go back
+
 # UPLOAD DOCUMENT PAGE
 fileUpload.uploadDocument.heading                    = Upload a document
 fileUpload.uploadDocument.hint.primary               = This must be a passport, photocard drivers licence or a national identity card. The file must be a JPG, BMP, PNG, PDF, DOC, DOCX, XLS, XLSX, GIF or TXT.
@@ -1998,6 +2105,58 @@ vRSNewAttachmentsJourney.uploadIdentityEvidence.para2          = Your documents 
 vRSNewAttachmentsJourney.uploadIdentityEvidence.uploadedCount  = {0} of 2 files uploaded
 vRSNewAttachmentsJourney.uploadIdentityEvidence.label.first    = First item of evidence
 vRSNewAttachmentsJourney.uploadIdentityEvidence.label.second   = Second item of evidence
+
+# VRS New Attachment Journey - Upload Proof of Identity
+vRSNewAttachmentsJourney.uploadProofOfIdentity.title           = Upload proof of identity
+vRSNewAttachmentsJourney.uploadProofOfIdentity.heading         = Upload {0}’s proof of identity
+vRSNewAttachmentsJourney.uploadProofOfIdentity.para            = This must be a copy of either {0}’s passport, driving licence photocard or national identity card.
+
+# VRS NEW ATTACHMENT JOURNEY - POSTAL COVER SHEET MESSAGES
+vRSNewAttachmentsJourney.postalCoverSheet.heading                           = VAT registration cover letter
+vRSNewAttachmentsJourney.postalCoverSheet.panel1                            = This is your reference number:
+vRSNewAttachmentsJourney.postalCoverSheet.para                              = This is your cover page. You need to print this off and post it with your forms and documents. This will help HMRC match your application with your documents.
+vRSNewAttachmentsJourney.postalCoverSheet.warningText                       = Do not post the original documents to HMRC as we are unable to return them to you.
+vRSNewAttachmentsJourney.postalCoverSheet.whatYouMustSend                   = What you must post to us
+vRSNewAttachmentsJourney.postalCoverSheet.para2                             = To process your VAT application, you need to post us:
+vRSNewAttachmentsJourney.postalCoverSheet.para4                             = If you need to, you should also post:
+vRSNewAttachmentsJourney.postalCoverSheet.bp1                               = this cover letter
+vRSNewAttachmentsJourney.postalCoverSheet.bp2                               = VAT2 form
+vRSNewAttachmentsJourney.postalCoverSheet.bp3                               = VAT5L form (include any supporting documents for this)
+vRSNewAttachmentsJourney.postalCoverSheet.bp4                               = VAT 50/51 form
+vRSNewAttachmentsJourney.postalCoverSheet.bp5                               = VAT1TR form
+vRSNewAttachmentsJourney.postalCoverSheet.bp6                               = 3 documents to confirm your identity
+vRSNewAttachmentsJourney.postalCoverSheet.bp6.name                          = 3 documents to confirm {0}’s identity
+vRSNewAttachmentsJourney.postalCoverSheet.bp7                               = VAT1614A form
+vRSNewAttachmentsJourney.postalCoverSheet.bp8                               = VAT1614H form
+vRSNewAttachmentsJourney.postalCoverSheet.proofOfIdentity.heading           = Proof of identity
+vRSNewAttachmentsJourney.postalCoverSheet.proofOfIdentity.p                 = We need a copy of one of the following:
+vRSNewAttachmentsJourney.postalCoverSheet.proofOfIdentity.bp1               = your passport
+vRSNewAttachmentsJourney.postalCoverSheet.proofOfIdentity.bp2               = your photocard driving licence
+vRSNewAttachmentsJourney.postalCoverSheet.proofOfIdentity.bp3               = your national identity card
+vRSNewAttachmentsJourney.postalCoverSheet.otherIdentityDocuments.heading    = Other identity documents
+vRSNewAttachmentsJourney.postalCoverSheet.otherIdentityDocuments.p1         = We also need copies of any 2 of the following:
+vRSNewAttachmentsJourney.postalCoverSheet.otherIdentityDocuments.bp1        = your birth certificate
+vRSNewAttachmentsJourney.postalCoverSheet.otherIdentityDocuments.bp2        = a lease or rental agreement
+vRSNewAttachmentsJourney.postalCoverSheet.otherIdentityDocuments.bp3        = your work permit or visa
+vRSNewAttachmentsJourney.postalCoverSheet.otherIdentityDocuments.bp4        = a recent utility bill
+vRSNewAttachmentsJourney.postalCoverSheet.otherIdentityDocuments.bp5        = a recent mortgage statement
+vRSNewAttachmentsJourney.postalCoverSheet.otherIdentityDocuments.bp6        = a recent bank statement
+vRSNewAttachmentsJourney.postalCoverSheet.otherIdentityDocuments.bp7        = a recent credit card statement
+vRSNewAttachmentsJourney.postalCoverSheet.otherIdentityDocuments.bp8        = any documents from the Department for Work and Pensions that confirms your entitlement to benefits
+vRSNewAttachmentsJourney.postalCoverSheet.otherIdentityDocuments.p2         = Your documents should be dated within the last 3 months, where possible.
+vRSNewAttachmentsJourney.postalCoverSheet.whereToSendForms.heading          = Where to send your forms
+vRSNewAttachmentsJourney.postalCoverSheet.whereToSendForms.p                = Post all forms and this cover page to:
+vRSNewAttachmentsJourney.postalCoverSheet.whereToSendForms.p2               = VAT Registration Applications
+vRSNewAttachmentsJourney.postalCoverSheet.whereToSendForms.p3               = BT VAT
+vRSNewAttachmentsJourney.postalCoverSheet.whereToSendForms.p4               = HM Revenue and Customs
+vRSNewAttachmentsJourney.postalCoverSheet.whereToSendForms.p5               = BX9 1WR
+vRSNewAttachmentsJourney.postalCoverSheet.whereToSendForms.p6               = United Kingdom
+vRSNewAttachmentsJourney.postalCoverSheet.printOrSave                       = Print or save this page as a PDF
+vRSNewAttachmentsJourney.postalCoverSheet.printed.heading                   = Have you printed or saved your cover letter?
+vRSNewAttachmentsJourney.postalCoverSheet.printed.hint                      = You will not be able to access this page again
+vRSNewAttachmentsJourney.postalCoverSheet.printed.label                     = I have printed or saved my cover letter
+vRSNewAttachmentsJourney.postalCoverSheet.printed.button                    = Finish
+vRSNewAttachmentsJourney.postalCoverSheet.printed.error.required            = Select if you have printed or saved your cover letter
 
 # BUSINESS EMAIL PAGE
 businessEmail.heading                                = What is the business email address?

@@ -1,5 +1,5 @@
 /*
- * Copyright 2024 HM Revenue & Customs
+ * Copyright 2026 HM Revenue & Customs
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,6 +17,8 @@
 package viewmodels.tasklist
 
 import config.FrontendAppConfig
+import featuretoggle.FeatureSwitch.VrsNewAttachmentJourney
+import featuretoggle.FeatureToggleSupport
 import fixtures.VatRegistrationFixture
 import models.api._
 import models.api.vatapplication.{OverseasCompliance, StoringOverseas, VatApplication}
@@ -24,6 +26,7 @@ import models.{ConditionalValue, GroupRegistration, NIPTurnover}
 import org.mockito.ArgumentMatchers.{any, anyString}
 import org.mockito.Mockito.when
 import testHelpers.VatRegSpec
+import play.api.i18n.{Lang, Messages, MessagesApi}
 import play.api.mvc.Request
 import play.api.test.FakeRequest
 import services.{AttachmentsService, BusinessService}
@@ -31,9 +34,18 @@ import services.{AttachmentsService, BusinessService}
 import java.time.LocalDate
 import scala.concurrent.Future
 
-class AttachmentsTaskListSpec(implicit appConfig: FrontendAppConfig) extends VatRegSpec with VatRegistrationFixture {
+class AttachmentsTaskListSpec(implicit appConfig: FrontendAppConfig) extends VatRegSpec with VatRegistrationFixture with FeatureToggleSupport {
 
   implicit val fakeRequest: Request[_] = FakeRequest()
+
+  lazy val messagesApi: MessagesApi = app.injector.instanceOf[MessagesApi]
+  lazy val englishMessages: Messages = messagesApi.preferred(Seq(Lang("en")))
+  lazy val welshMessages: Messages = messagesApi.preferred(Seq(Lang("cy")))
+
+  override protected def afterEach(): Unit = {
+    super.afterEach()
+    disable(VrsNewAttachmentJourney)
+  }
 
   val vatRegistrationTaskList: VatRegistrationTaskList.type = VatRegistrationTaskList
   val businessService: BusinessService = mockBusinessService
@@ -238,6 +250,99 @@ class AttachmentsTaskListSpec(implicit appConfig: FrontendAppConfig) extends Vat
 
       row.status mustBe TLCompleted
       row.url mustBe controllers.attachments.routes.DocumentsRequiredController.resolve.url
+    }
+  }
+
+  "The attachments section" when {
+
+    trait SectionSetup extends Setup {
+      val scheme: VatScheme = emptyVatScheme.copy(eligibilitySubmissionData = Some(validEligibilitySubmissionData))
+      when(mockAttachmentsService.getAttachmentList(anyString())(any(), any())).thenReturn(Future.successful(List(IdentityEvidence)))
+      when(mockAttachmentsService.getIncompleteAttachments(anyString())(any(), any())).thenReturn(Future.successful(List.empty))
+
+      val rowBuilder: TaskListRowBuilder = await(section.attachmentsRequiredRow(attatchmentService, businessService)).get
+    }
+
+    "VrsNewAttachmentJourney is enabled" must {
+      "have the 'Additional Documents' heading" in new SectionSetup {
+        enable(VrsNewAttachmentJourney)
+
+        section.build(scheme, rowBuilder)(englishMessages, appConfig).heading mustBe englishMessages("tasklist.attachments.newAttachmentsJourney.heading")
+      }
+
+      "have the Welsh new attachments journey heading" in new SectionSetup {
+        enable(VrsNewAttachmentJourney)
+
+        section.build(scheme, rowBuilder)(welshMessages, appConfig).heading mustBe welshMessages("tasklist.attachments.newAttachmentsJourney.heading")
+      }
+    }
+
+    "the attachments row is completed" must {
+
+      def completedScheme(method: AttachmentMethod): VatScheme = validVatScheme.copy(
+        business = Some(validBusiness.copy(
+          hasLandAndProperty = Some(false),
+          otherBusinessInvolvement = Some(false),
+          businessActivities = Some(List(validBusiness.mainBusinessActivity.get))
+        )),
+        vatApplication = Some(completedVatApplicationWithGoodsAndServicesSection.copy(
+          startDate = Some(LocalDate.of(2017, 10, 10))
+        )),
+        flatRateScheme = Some(validFlatRate),
+        attachments = Some(Attachments(Some(method)))
+      )
+
+      "use the 'Send by post' message when the attachment method is post and VrsNewAttachmentJourney is enabled" in new SectionSetup {
+        enable(VrsNewAttachmentJourney)
+
+        val row: TaskListSectionRow = section.build(completedScheme(Post), rowBuilder)(englishMessages, appConfig).rows.head
+
+        row.status mustBe TLCompleted
+        row.completedMessageKey mustBe Some("tasklist.sendByPost")
+      }
+
+      "use the default completed message when the attachment method is post and VrsNewAttachmentJourney is disabled" in new SectionSetup {
+        disable(VrsNewAttachmentJourney)
+
+        val row: TaskListSectionRow = section.build(completedScheme(Post), rowBuilder)(englishMessages, appConfig).rows.head
+
+        row.status mustBe TLCompleted
+        row.completedMessageKey mustBe None
+      }
+
+      "use the default completed message when the attachment method is upload" in new SectionSetup {
+        enable(VrsNewAttachmentJourney)
+
+        val row: TaskListSectionRow = section.build(completedScheme(Upload), rowBuilder)(englishMessages, appConfig).rows.head
+
+        row.status mustBe TLCompleted
+        row.completedMessageKey mustBe None
+      }
+    }
+
+    "the attachments row is not completed and the attachment method is post" must {
+      "use the default message" in new SectionSetup {
+        enable(VrsNewAttachmentJourney)
+
+        val row: TaskListSectionRow = section.build(scheme.copy(attachments = Some(Attachments(Some(Post)))), rowBuilder)(englishMessages, appConfig).rows.head
+
+        row.status mustBe TLCannotStart
+        row.completedMessageKey mustBe None
+      }
+    }
+
+    "VrsNewAttachmentJourney is disabled" must {
+      "have the 'Attachments' heading" in new SectionSetup {
+        disable(VrsNewAttachmentJourney)
+
+        section.build(scheme, rowBuilder)(englishMessages, appConfig).heading mustBe englishMessages("tasklist.attachments.heading")
+      }
+
+      "have the Welsh 'Atodiadau' heading" in new SectionSetup {
+        disable(VrsNewAttachmentJourney)
+
+        section.build(scheme, rowBuilder)(welshMessages, appConfig).heading mustBe welshMessages("tasklist.attachments.heading")
+      }
     }
   }
 }

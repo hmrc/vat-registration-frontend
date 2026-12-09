@@ -17,6 +17,7 @@
 package viewmodels.tasklist
 
 import config.FrontendAppConfig
+import featuretoggle.FeatureSwitch.VrsNewAttachmentJourney
 import models._
 import models.api._
 import play.api.i18n.Messages
@@ -51,11 +52,17 @@ object AttachmentsTaskList {
       None
     }
 
-  def build(vatScheme: VatScheme, attachmentsRow: TaskListRowBuilder)(implicit messages: Messages): TaskListSection =
+  def build(vatScheme: VatScheme, attachmentsRow: TaskListRowBuilder)(implicit messages: Messages, appConfig: FrontendAppConfig): TaskListSection = {
+    val row        = attachmentsRow.build(vatScheme)
+    val sentByPost = appConfig.isEnabled(VrsNewAttachmentJourney) &&
+      row.status == TLCompleted &&
+      vatScheme.attachments.flatMap(_.method).contains(Post)
+
     TaskListSection(
-      heading = messages("tasklist.attachments.heading"),
-      rows = Seq(attachmentsRow.build(vatScheme))
+      heading = if(appConfig.isEnabled(VrsNewAttachmentJourney)) messages("tasklist.attachments.newAttachmentsJourney.heading") else messages("tasklist.attachments.heading"),
+      rows = Seq(if (sentByPost) row.copy(completedMessageKey = Some("tasklist.sendByPost")) else row)
     )
+  }
 
   private def resolveMessageKey(attachments: List[AttachmentType]): String = {
     val documentsKey = "tasklist.attachments.identityDocuments"

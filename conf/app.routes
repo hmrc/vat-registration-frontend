@@ -429,6 +429,8 @@ GET         /vat51-required                                           controller
 GET         /vat5L-required                                           controllers.attachments.Vat5LRequiredController.show
 GET         /vat2-required                                            controllers.attachments.Vat2RequiredController.show
 GET         /multiple-documents-required                              controllers.attachments.MultipleDocumentsRequiredController.show
+GET         /vat2-documents-required                                  controllers.attachments.Vat2DocumentsRequiredController.show
+GET         /vat5L-documents-required                                 controllers.attachments.Vat5LDocumentsRequiredController.show
 GET         /vat1TR-required                                          controllers.attachments.Vat1TRRequiredController.show
 POST        /documents-required                                       controllers.attachments.DocumentsRequiredController.submit
 
@@ -438,6 +440,8 @@ POST        /postal-confirmation                                      controller
 
 ## Documents Post Page
 GET         /post-documents                                           controllers.attachments.DocumentsPostController.show
+GET         /post-vat2-documents                                      controllers.attachments.Vat2DocumentsPostController.show
+GET         /post-vat5L-documents                                     controllers.attachments.Vat5LDocumentsPostController.show
 
 ## Documents Post Error
 GET         /post-documents-error                                     controllers.attachments.DocumentsPostErrorController.show
@@ -453,6 +457,10 @@ GET       /attachment-error/:attachmentType                           controller
 
 ## Postal Cover Sheet Page
 GET         /postal-cover-sheet                                       controllers.attachments.PostalCoverSheetController.show
+POST        /postal-cover-sheet                                       controllers.attachments.PostalCoverSheetController.submit
+
+## Cover Letter Preview Page
+GET         /cover-letter-preview                                     controllers.attachments.CoverLetterPreviewController.show
 
 ## Northern Ireland Receive Goods Page
 GET         /receive-goods-nip                                        controllers.vatapplication.ReceiveGoodsNipController.show
@@ -574,6 +582,8 @@ POST        /file-upload/summary-continue                             controller
 POST        /file-upload/summary                                      controllers.fileupload.DocumentUploadSummaryController.submit
 
 ## Uploaded Document Remove
+GET         /file-upload/:reference/remove                            controllers.fileupload.RemoveDocumentController.show(reference: String)
+POST        /file-upload/:reference/remove                            controllers.fileupload.RemoveDocumentController.submit(reference: String)
 GET         /file-upload/:reference/remove                            controllers.fileupload.RemoveUploadedDocumentController.show(reference: String)
 POST        /file-upload/:reference/remove                            controllers.fileupload.RemoveUploadedDocumentController.submit(reference: String)
 
@@ -584,6 +594,9 @@ GET         /file-upload/uploading-document-poll                      controller
 
 ## Upload Document
 GET         /file-upload/upload-document                              controllers.fileupload.UploadDocumentController.show
+
+## Upload Proof of Identity (New Attachment Journey)
+GET         /file-upload/proof-identity                               controllers.fileupload.UploadDocumentController.showProofOfIdentity
 
 ## Upload Supporting Document
 GET         /file-upload/upload-supporting-document                   controllers.fileupload.UploadSupportingDocumentController.show
