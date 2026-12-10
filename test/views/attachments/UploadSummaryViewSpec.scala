@@ -79,7 +79,7 @@ class UploadSummaryViewSpec extends VatRegViewSpec {
     "have the heading, paragraph and inset text" in new ViewSetup {
       doc.heading mustBe Some("Upload your documents")
       doc.para(1) mustBe Some("These are the documents you need to upload for your VAT registration.")
-      doc.panelIndent(1) mustBe Some("Once you have started uploading your documents you have 6 days to submit your application, or you will need to upload your documents again.")
+      doc.panelIndent(1) mustBe Some("Once you have started uploading your documents you have 6 hours to submit your application, or you will need to upload your documents again.")
     }
 
     "render one row per attachment with label, files, tag and action in the right cells" in {
@@ -161,7 +161,7 @@ class UploadSummaryViewSpec extends VatRegViewSpec {
       )
       welshDoc.select("form[action$=summary-continue] button.govuk-button").text mustBe "Yn eich blaen"
       welshDoc.select("h1").text mustBe "Uwchlwytho’ch dogfennau"
-      welshDoc.select(".govuk-inset-text").text mustBe "Unwaith i chi ddechrau uwchlwytho’ch dogfennau, bydd gennych hyd at 6 diwrnod i gyflwyno’ch cais. Bydd angen i chi uwchlwytho’ch dogfennau eto os byddwch yn methu’r dyddiad cau hwn."
+      welshDoc.select(".govuk-inset-text").text mustBe "Unwaith i chi ddechrau uwchlwytho’ch dogfennau, bydd gennych hyd at 6 awr i gyflwyno’ch cais. Bydd angen i chi uwchlwytho’ch dogfennau eto os byddwch yn methu’r dyddiad cau hwn."
     }
   }
 }

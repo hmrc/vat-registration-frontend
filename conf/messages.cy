@@ -1630,7 +1630,7 @@ attachments.uploadingDocument.heading.VAT1614H               = Wrthi’n uwchlwy
 # UPLOAD DOCUMENTS SUMMARY
 fileUpload.summary.heading                                      = Uwchlwytho’ch dogfennau
 fileUpload.summary.para                                         = Dyma’r dogfennau y mae angen i chi eu huwchlwytho ar gyfer eich cofrestriad TAW.
-fileUpload.summary.inset                                        = Unwaith i chi ddechrau uwchlwytho’ch dogfennau, bydd gennych hyd at 6 diwrnod i gyflwyno’ch cais. Bydd angen i chi uwchlwytho’ch dogfennau eto os byddwch yn methu’r dyddiad cau hwn.
+fileUpload.summary.inset                                        = Unwaith i chi ddechrau uwchlwytho’ch dogfennau, bydd gennych hyd at 6 awr i gyflwyno’ch cais. Bydd angen i chi uwchlwytho’ch dogfennau eto os byddwch yn methu’r dyddiad cau hwn.
 fileUpload.summary.proofOfIdentity                              = Prawf o bwy yw {0}
 fileUpload.summary.identityEvidence                             = Tystiolaeth i brofi pwy yw {0}
 fileUpload.summary.upload                                       = Uwchlwytho
